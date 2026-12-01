@@ -350,6 +350,20 @@ textarea.entry {
 }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .modal-head h2 { margin: 0; }
+/* Height box with its cm / ft switch. */
+.height-input { display: flex; gap: .4rem; }
+.height-input input { flex: 1; min-width: 0; }
+.height-input .unit-select { width: auto; flex: 0 0 auto; }
+/* "Member added" popup. */
+.success-modal { width: min(380px, 100%); text-align: center; align-items: center; gap: .5rem; }
+.success-modal h2 { margin: 0; }
+.success-modal p { margin: 0; }
+.success-check {
+  width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center;
+  background: #1f9d55; color: #fff; font-size: 1.6rem; font-weight: 700;
+}
+.success-actions { display: flex; gap: .6rem; margin-top: .75rem; width: 100%; }
+.success-actions button { flex: 1; }
 .modal-body { overflow-y: auto; margin-top: .5rem; }
 .release + .release { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: 1rem; }
 .release h3 { margin: 0; display: flex; align-items: center; gap: .5rem; }

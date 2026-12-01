@@ -297,7 +297,7 @@ export default function GymApp({ user, role, onLogout }) {
             onAddClick={() => setTab('add')}
           />
         )}
-        {ready && tab === 'add' && <MemberForm members={members} onAdd={addMember} />}
+        {ready && tab === 'add' && <MemberForm members={members} onAdd={addMember} onHome={() => goTo('members')} />}
         {tab === 'history' && (
           historySearch ? (
             <MemberHistory
