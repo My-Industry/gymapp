@@ -19,6 +19,7 @@ export const RELEASES = [
     date: '2026-12-01',
     title: 'Easier member registration and member emails',
     notes: [
+      'Fixed “Forgot password?”: the app no longer says an email was sent when it couldn’t send one, a failed attempt can be retried straight away, and asking again replaces the earlier link instead of adding another entry to the sheet.',
       'Adding a member now shows a “Member added” pop-up right where you are, instead of a message at the top of the page that you had to scroll up to see.',
       'The pop-up has two buttons: “Home” takes you to the Members list, and “Add new member” gives you a fresh, blank form.',
       'New: an optional Email box when adding or editing a member, so you can contact your members by email. The address is checked, saved in a new Email column of your Google Sheet (added automatically to existing sheets), shown on the member’s card as a link that opens your email app, and the Members search finds members by email.',

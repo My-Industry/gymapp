@@ -6,6 +6,7 @@ import { createAccountStore, setAccountStoreForTests, ACCOUNT_HEADERS, RESET_HEA
 import { verifyPassword, readConfig, COOKIE_NAME } from '../api/_lib/auth.js';
 import { validateEmail } from '../api/_lib/signup.js';
 import { resetLink } from '../api/_lib/resetToken.js';
+import { setMailTransportForTests } from '../api/_lib/mailer.js';
 import signup from '../api/signup.js';
 import login from '../api/login.js';
 import me from '../api/me.js';
@@ -39,8 +40,16 @@ async function withServerSheet(fn, { authUsers = '' } = {}) {
   const clock = { now: Date.now() };
   const store = createAccountStore(config, fake.fetchImpl, { now: () => clock.now });
   setAccountStoreForTests(store);
+  const mail = { sent: [], fail: false };
+  setMailTransportForTests({
+    sendMail: async (message) => {
+      if (mail.fail) throw new Error('mail server said no');
+      mail.sent.push(message);
+    },
+  });
   const saved = { ...process.env };
   Object.assign(process.env, {
+    APP_URL: 'https://gym.example.com',
     AUTH_SECRET: SECRET,
     AUTH_USERS: authUsers,
     GOOGLE_SERVICE_ACCOUNT_EMAIL: config.email,
@@ -48,9 +57,10 @@ async function withServerSheet(fn, { authUsers = '' } = {}) {
     GOOGLE_SHEET_ID_server: config.sheetId,
   });
   try {
-    await fn({ fake, store, clock });
+    await fn({ fake, store, clock, mail });
   } finally {
     setAccountStoreForTests(undefined);
+    setMailTransportForTests(null);
     for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
     Object.assign(process.env, saved);
   }
@@ -222,6 +232,64 @@ test('reset link: sets a new password once, rejects reuse, expiry and junk', asy
     clock.now += 2 * 60 * 60_000;
     assert.equal((await post(reset, { token: stale, password: 'Yet-Another-Pw1!' })).statusCode, 400);
   });
+});
+
+const resetRows = (fake) => (fake.state.tabs.get('Password Resets') || []).slice(1).filter((r) => r[0]);
+
+test('forgot password: asking again replaces the account\'s row and clears older duplicates', async () => {
+  await withServerSheet(async ({ fake, clock, mail }) => {
+    await post(signup, newAccount());
+    mail.sent.length = 0; // the welcome email
+    await post(forgot, { email: 'owner@gmail.com' });
+    const firstHash = resetRows(fake)[0][1];
+    fake.state.tabs.get('Password Resets').push(['owner', 'old-hash', 1, 1, '']); // left over from before
+
+    clock.now += 2 * 60_000;
+    await post(forgot, { email: 'owner@gmail.com' });
+    assert.equal(mail.sent.length, 2);
+    assert.equal(mail.sent[1].to, 'owner@gmail.com');
+    assert.equal(resetRows(fake).length, 1);
+    assert.notEqual(resetRows(fake)[0][1], firstHash);
+  });
+});
+
+test('forgot password: when the email fails, nothing is left behind and a retry really sends', async () => {
+  await withServerSheet(async ({ fake, mail }) => {
+    await post(signup, newAccount());
+    mail.sent.length = 0;
+    mail.fail = true;
+    const realError = console.error;
+    console.error = () => {};
+    try { assert.equal((await post(forgot, { email: 'owner@gmail.com' })).statusCode, 503); } finally { console.error = realError; }
+    assert.equal(resetRows(fake).length, 0);
+
+    mail.fail = false;
+    assert.equal((await post(forgot, { email: 'owner@gmail.com' })).statusCode, 200); // no one-minute wait
+    assert.equal(mail.sent.length, 1);
+    assert.equal(resetRows(fake).length, 1);
+  });
+});
+
+test('forgot password: without a site address it says so instead of pretending to send', async () => {
+  await withServerSheet(async ({ fake, mail }) => {
+    await post(signup, newAccount());
+    mail.sent.length = 0;
+    delete process.env.APP_URL;
+    delete process.env.VERCEL_PROJECT_PRODUCTION_URL;
+    delete process.env.AUTH_ENV_FILE;
+    const realError = console.error;
+    console.error = () => {};
+    try {
+      assert.equal((await post(forgot, { email: 'owner@gmail.com' })).statusCode, 503);
+      assert.equal((await post(forgot, { email: 'nobody@gmail.com' })).statusCode, 503); // same for everyone
+    } finally { console.error = realError; }
+    assert.equal(mail.sent.length, 0);
+    assert.equal(resetRows(fake).length, 0);
+  });
+});
+
+test('reset links fall back to the production address Vercel provides', () => {
+  assert.equal(resetLink('tok', { VERCEL_PROJECT_PRODUCTION_URL: 'gym.vercel.app' }, { headers: { host: 'evil.test' } }), 'https://gym.vercel.app/?reset=tok');
 });
 
 test('reset links are built from APP_URL, not from the request Host header', () => {
