@@ -27,9 +27,9 @@ function FilterIcon() {
 
 const NO_FILTERS = { status: 'all', gymPackage: 'all', plan: 'all' };
 
-export default function MemberList({ members, onDelete, onUpdate, onShowHistory, onAddClick }) {
+export default function MemberList({ members, onDelete, onUpdate, onShowHistory, onAddClick, initialStatus = 'all' }) {
   const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState(NO_FILTERS);
+  const [filters, setFilters] = useState({ ...NO_FILTERS, status: initialStatus }); // Home's tiles open this pre-filtered
   const [filterOpen, setFilterOpen] = useState(false);
   const filterRef = useRef(null);
   const activeFilters = Object.keys(NO_FILTERS).filter((k) => filters[k] !== 'all').length;
@@ -78,6 +78,7 @@ export default function MemberList({ members, onDelete, onUpdate, onShowHistory,
         (!q ||
           m.name.toLowerCase().includes(q) ||
           m.id.toLowerCase().includes(q) ||
+          (m.email || '').includes(q) ||
           (digits.length >= 3 && m.phone.includes(digits))) &&
         matchesFilters(m, m.status.key, filters))
       .sort((a, b) => compareIds(b.id, a.id));
@@ -138,6 +139,8 @@ export default function MemberList({ members, onDelete, onUpdate, onShowHistory,
           <>
         <dl className="facts">
           <dt>Phone</dt><dd className="mono">{formatPhone(m.phone)}</dd>
+          <dt>Email</dt>
+          <dd>{m.email ? <a href={`mailto:${m.email}`} className="email-link">{m.email}</a> : '—'}</dd>
           <dt>Package</dt><dd>{m.gymPackage || '—'}</dd>
           <dt>Duration</dt><dd>{m.plan}</dd>
           <dt>Fee</dt><dd>{inr.format(m.fee)}</dd>

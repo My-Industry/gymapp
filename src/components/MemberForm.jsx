@@ -1,13 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import BodyStatsFields from './BodyStatsFields.jsx';
 import {
-  PLAN_NAMES, PACKAGES, PACKAGE_NAMES, DEFAULT_PACKAGE, suggestedFee, planFromFee, createMember, normalizePhone,
+  PLAN_NAMES, PACKAGES, PACKAGE_NAMES, DEFAULT_PACKAGE, suggestedFee, planFromFee, createMember, normalizeEmail, normalizePhone,
   formatPhone, findByPhone, calculateExpiry, formatDate, isValidISODate, todayISO,
 } from '../lib/members.js';
 
 const emptyForm = () => ({
   name: '',
   phone: '',
+  email: '',
   gymPackage: DEFAULT_PACKAGE,
   plan: 'Monthly',
   fee: String(suggestedFee(DEFAULT_PACKAGE, 'Monthly')),
@@ -20,7 +21,8 @@ const emptyForm = () => ({
 
 const inr = new Intl.NumberFormat('en-IN');
 
-export default function MemberForm({ members, onAdd }) {
+export default function MemberForm({ members, onAdd, onHome }) {
+  const nameRef = useRef(null);
   const [form, setForm] = useState(emptyForm);
   const [feeEdited, setFeeEdited] = useState(false); // once typed by hand, stop auto-filling
   const [errors, setErrors] = useState([]);
@@ -46,6 +48,7 @@ export default function MemberForm({ members, onAdd }) {
 
   const standardFee = suggestedFee(form.gymPackage, form.plan);
 
+  const cleanEmail = normalizeEmail(form.email);
   const cleanPhone = normalizePhone(form.phone);
   const duplicate = cleanPhone ? findByPhone(members, cleanPhone) : null;
   const expiry = useMemo(
@@ -76,14 +79,31 @@ export default function MemberForm({ members, onAdd }) {
     }
   };
 
+  // "Add new member": close the popup and leave a blank form ready (it was already reset on save).
+  const addAnother = () => {
+    setSaved(null);
+    window.scrollTo({ top: 0 });
+    setTimeout(() => nameRef.current?.focus(), 0);
+  };
+
   return (
     <section className="card narrow">
       <h2>Register a member</h2>
 
       {saved && (
-        <div className="alert success">
-          <strong>{saved.name}</strong> registered as <strong>{saved.id}</strong>. Membership runs until{' '}
-          {formatDate(saved.expiryDate)}.
+        <div className="modal-backdrop">
+          <div className="modal success-modal" role="dialog" aria-modal="true" aria-labelledby="member-added-title">
+            <div className="success-check" aria-hidden>✓</div>
+            <h2 id="member-added-title">Member added</h2>
+            <p className="muted">
+              <strong>{saved.name}</strong> registered as <strong>{saved.id}</strong>. Membership runs until{' '}
+              {formatDate(saved.expiryDate)}.
+            </p>
+            <div className="success-actions">
+              <button type="button" className="secondary" onClick={onHome}>Home</button>
+              <button type="button" className="primary" onClick={addAnother} autoFocus>Add new member</button>
+            </div>
+          </div>
         </div>
       )}
       {errors.length > 0 && (
@@ -95,7 +115,7 @@ export default function MemberForm({ members, onAdd }) {
       <form onSubmit={submit} className="form" noValidate>
         <label>
           Name
-          <input value={form.name} onChange={set('name')} placeholder="Full name" autoFocus />
+          <input ref={nameRef} value={form.name} onChange={set('name')} placeholder="Full name" autoFocus />
         </label>
 
         <label>
@@ -108,6 +128,23 @@ export default function MemberForm({ members, onAdd }) {
                 : cleanPhone
                   ? `Will be saved as ${formatPhone(cleanPhone)}`
                   : 'Enter a 10-digit mobile number'}
+            </small>
+          )}
+        </label>
+
+        <label>
+          Email <span className="hint muted">(optional)</span>
+          <input
+            type="email"
+            value={form.email}
+            onChange={set('email')}
+            placeholder="name@example.com"
+            inputMode="email"
+            autoComplete="off"
+          />
+          {form.email.trim() && (
+            <small className={cleanEmail ? 'hint good' : 'hint bad'}>
+              {cleanEmail ? 'We will use this to contact the member' : 'Enter a valid email address'}
             </small>
           )}
         </label>

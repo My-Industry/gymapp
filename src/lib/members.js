@@ -315,6 +315,16 @@ export function parseBodyDetails(input, today = todayISO()) {
   return { errors, dateOfBirth, weightKg, heightCm };
 }
 
+/* ---------------------------------------------------------------- Email */
+
+const EMAIL_RULE = /^[^\s@,;<>()[\]\\"]+@[^\s@,;<>()[\]\\"]+\.[^\s@,;<>()[\]\\".]{2,}$/;
+
+/** A tidy, lower-case email address, or '' when it is blank or not a usable address. */
+export function normalizeEmail(value) {
+  const email = String(value ?? '').trim().toLowerCase();
+  return email.length <= 254 && EMAIL_RULE.test(email) ? email : '';
+}
+
 /* ---------------------------------------------------------------- Members */
 
 export function findByPhone(members, normalizedPhone) {
@@ -337,6 +347,10 @@ export function validateMember(input, existing = []) {
     const dup = findByPhone(existing, phone);
     if (dup) errors.push(`Phone already registered to ${dup.name} (${dup.id})`);
   }
+
+  // Email is optional; when given it must look like an address so the owner can really write to the member.
+  const email = normalizeEmail(input.email);
+  if (String(input.email ?? '').trim() && !email) errors.push('Email is not a valid email address');
 
   const plan = planMonths(input.plan) ? planForMonths(planMonths(input.plan)) : parsePlan(input.plan);
   if (!plan) errors.push('Plan must be Monthly, Quarterly, Half-yearly, Yearly or a number of months (e.g. 2 Months)');
@@ -366,6 +380,7 @@ export function validateMember(input, existing = []) {
     member: {
       name,
       phone,
+      email,
       plan,
       gymPackage,
       fee: Math.round(fee * 100) / 100,
@@ -405,6 +420,7 @@ const HEADER_ALIASES = {
   fee: ['fee', 'fees', 'amount', 'price', 'paid', 'amountpaid'],
   startDate: ['startdate', 'start', 'joiningdate', 'joindate', 'dateofjoining', 'doj', 'date'],
   whatsappConsent: ['whatsappconsent', 'whatsapp', 'consent', 'optin', 'whatsappoptin'],
+  email: ['email', 'emailid', 'emailaddress', 'mail', 'mailid'],
 };
 
 const headerKey = (h) => String(h).toLowerCase().replace(/[^a-z]/g, '');

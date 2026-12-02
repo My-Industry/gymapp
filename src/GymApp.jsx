@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import HomePage from './components/HomePage.jsx';
 import MemberForm from './components/MemberForm.jsx';
 import MemberList from './components/MemberList.jsx';
 import Settings from './components/Settings.jsx';
@@ -19,6 +20,7 @@ import {
 } from './lib/storage.js';
 
 const TABS = [
+  { key: 'home', label: 'Home', menuLabel: 'Home' },
   { key: 'members', label: 'Members', menuLabel: 'Members' },
   { key: 'add', label: 'Add member', menuLabel: 'Add Member' },
   { key: 'history', label: 'Monthly records', menuLabel: 'Monthly Records' },
@@ -37,7 +39,8 @@ export default function GymApp({ user, role, onLogout }) {
   const [actionError, setActionError] = useState('');
   const [legacy, setLegacy] = useState([]); // members found only in this browser (old version)
   const [migrating, setMigrating] = useState(false);
-  const [tab, setTab] = useState('members');
+  const [tab, setTab] = useState('home');
+  const [memberStatusFilter, setMemberStatusFilter] = useState('all'); // set by Home's tiles
   const backup = useBackup(members);
   const isAdmin = role === 'admin';
   const ready = load.status === 'ready';
@@ -91,6 +94,7 @@ export default function GymApp({ user, role, onLogout }) {
   // Opening "Monthly records" from the menu starts fresh; from a member's card it is pre-searched for them.
   const goTo = (key) => {
     if (key === 'history') setHistorySearch('');
+    if (key === 'members') setMemberStatusFilter('all');
     setConnectOpen(false);
     setTab(key);
     setMenuOpen(false);
@@ -288,8 +292,17 @@ export default function GymApp({ user, role, onLogout }) {
 
       <main>
         {showLoadProblem && load.status === 'loading' && <p className="muted">Loading members…</p>}
+        {ready && tab === 'home' && (
+          <HomePage
+            members={members}
+            onOpenMembers={(status) => { setMemberStatusFilter(status); setTab('members'); }}
+            onAddClick={() => setTab('add')}
+          />
+        )}
         {ready && tab === 'members' && (
           <MemberList
+            key={memberStatusFilter}
+            initialStatus={memberStatusFilter}
             members={members}
             onDelete={removeMember}
             onUpdate={editMember}
@@ -297,7 +310,7 @@ export default function GymApp({ user, role, onLogout }) {
             onAddClick={() => setTab('add')}
           />
         )}
-        {ready && tab === 'add' && <MemberForm members={members} onAdd={addMember} />}
+        {ready && tab === 'add' && <MemberForm members={members} onAdd={addMember} onHome={() => goTo('members')} />}
         {tab === 'history' && (
           historySearch ? (
             <MemberHistory

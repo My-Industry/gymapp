@@ -2,15 +2,15 @@
 // import template (Name, Phone, Plan, Fee, Start Date, WhatsApp Consent), so
 // a backup can be re-imported with the "Import from Excel" tab.
 
-import { planMonths, calculateExpiry, normalizePhone, parseAnyDate, parseConsent, parsePackage, parsePlan } from '../members.js';
+import { planMonths, calculateExpiry, normalizeEmail, normalizePhone, parseAnyDate, parseConsent, parsePackage, parsePlan } from '../members.js';
 
 export const SHEET_NAME = 'Members';
 
 export const HEADERS = [
   'Member ID', 'Name', 'Phone', 'Plan', 'Fee',
   'Start Date', 'Expiry Date', 'WhatsApp Consent', 'Registered On', 'Package',
-  'Date of Birth', 'Weight (kg)', 'Height (cm)',
-]; // New columns are only ever added at the end, so existing sheets keep their column positions.
+  'Date of Birth', 'Weight (kg)', 'Height (cm)', 'Email',
+];// New columns are only ever added at the end, so existing sheets keep their column positions.
 
 const positiveNumber = (v) => {
   const n = Number(String(v ?? '').replace(/\s/g, '').replace(',', '.')); // "72,5" means 72.5
@@ -33,6 +33,7 @@ export function memberToRow(m) {
     m.dateOfBirth || '',
     m.weightKg ?? '',
     m.heightCm ?? '',
+    m.email || '',
   ];
 }
 
@@ -47,7 +48,7 @@ export function membersToRows(members) {
  * phone typed with spaces, ...). Returns null for rows without an id or name.
  */
 export function rowToMember(row) {
-  const [id, name, phone, plan, fee, startDate, expiryDate, consent, createdOn, gymPackage, dob, weight, height] =
+  const [id, name, phone, plan, fee, startDate, expiryDate, consent, createdOn, gymPackage, dob, weight, height, email] =
     Array.from({ length: HEADERS.length }, (_, i) => row?.[i] ?? '');
   const memberId = String(id).trim();
   const memberName = String(name).trim();
@@ -73,5 +74,6 @@ export function rowToMember(row) {
     dateOfBirth: parseAnyDate(dob) || '',
     weightKg: positiveNumber(weight),
     heightCm: positiveNumber(height),
+    email: normalizeEmail(email), // '' for members added before emails existed
   };
 }
