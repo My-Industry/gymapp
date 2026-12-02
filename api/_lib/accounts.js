@@ -192,9 +192,23 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
     return (await resets()).some((r) => r.username === name && t - r.createdAt < withinMs);
   }
 
+  const blankReset = (rowNumber) => writeRow(RESETS_TAB, RESET_HEADERS, rowNumber, RESET_HEADERS.map(() => ''));
+
+  /** Keeps ONE row per account: a new request replaces the old one, so earlier links stop working. */
   async function createReset({ username, tokenHash, expiresAt }) {
-    await readRows(RESETS_TAB, RESET_HEADERS); // makes the tab and its header on first use
-    await appendRow(RESETS_TAB, RESET_HEADERS, [clean(username).toLowerCase(), tokenHash, expiresAt, now(), '']);
+    const name = clean(username).toLowerCase();
+    const [first, ...extra] = (await resets()).filter((r) => r.username === name); // also makes the tab on first use
+    const values = [name, tokenHash, expiresAt, now(), ''];
+    if (!first) return appendRow(RESETS_TAB, RESET_HEADERS, values);
+    await writeRow(RESETS_TAB, RESET_HEADERS, first.row, values);
+    for (const old of extra) await blankReset(old.row); // rows piled up by earlier versions
+    return undefined;
+  }
+
+  /** Forgets this account's reset request (used when the email couldn't be sent). */
+  async function removeReset(username) {
+    const name = clean(username).toLowerCase();
+    for (const r of (await resets()).filter((x) => x.username === name)) await blankReset(r.row);
   }
 
   /** The unused, unexpired reset for this token hash, or null. */
@@ -209,7 +223,7 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
 
   return {
     list, listCached, findByUsername, findByEmail, add, isEmpty, setPassword, setConnection,
-    hasRecentReset, createReset, findReset, markResetUsed,
+    hasRecentReset, createReset, removeReset, findReset, markResetUsed,
   };
 }
 

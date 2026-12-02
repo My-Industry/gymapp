@@ -3,13 +3,17 @@
 import nodemailer from 'nodemailer';
 import { welcomeEmail } from './emailTemplates.js';
 
-/** True when the three MAIL_* variables are set. */
+let testTransport = null; // tests only: stands in for Gmail
+export function setMailTransportForTests(transport) { testTransport = transport; }
+
+/** True when MAIL_USER and MAIL_APP_PASSWORD are set. */
 export function mailConfigured(env = process.env) {
-  return Boolean(env.MAIL_USER && env.MAIL_APP_PASSWORD);
+  return Boolean(testTransport || (env.MAIL_USER && env.MAIL_APP_PASSWORD));
 }
 
 let cached = null;
 function getTransport(env = process.env) {
+  if (testTransport) return testTransport;
   if (!mailConfigured(env)) return null;
   const key = `${env.MAIL_USER}|${env.MAIL_APP_PASSWORD}`;
   if (cached?.key !== key) {
