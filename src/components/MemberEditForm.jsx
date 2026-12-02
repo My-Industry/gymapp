@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import BodyStatsFields from './BodyStatsFields.jsx';
 import {
-  PLAN_NAMES, PACKAGES, PACKAGE_NAMES, DEFAULT_PACKAGE, suggestedFee, planFromFee, validateMember, normalizePhone,
+  PLAN_NAMES, PACKAGES, PACKAGE_NAMES, DEFAULT_PACKAGE, suggestedFee, planFromFee, validateMember, normalizeEmail, normalizePhone,
   formatPhone, findByPhone, calculateExpiry, formatDate, isValidISODate, todayISO,
 } from '../lib/members.js';
 
@@ -12,6 +12,7 @@ export default function MemberEditForm({ member, members, onSave, onCancel }) {
   const [form, setForm] = useState(() => ({
     name: member.name,
     phone: member.phone,
+    email: member.email || '',
     gymPackage: member.gymPackage || DEFAULT_PACKAGE,
     plan: member.plan,
     fee: String(member.fee),
@@ -140,6 +141,12 @@ export default function MemberEditForm({ member, members, onSave, onCancel }) {
               : cleanPhone ? formatPhone(cleanPhone) : 'Enter a 10-digit mobile number'}
           </small>
         )}
+      </label>
+
+      <label>
+        Email <span className="hint muted">(optional)</span>
+        <input type="email" value={form.email} onChange={set('email')} placeholder="name@example.com" inputMode="email" autoComplete="off" />
+        {form.email.trim() && !normalizeEmail(form.email) && <small className="hint bad">Enter a valid email address</small>}
       </label>
 
       <BodyStatsFields form={form} set={set} />

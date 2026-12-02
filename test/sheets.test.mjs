@@ -28,6 +28,7 @@ const member = (n, extra = {}) => ({
   dateOfBirth: '',
   weightKg: null,
   heightCm: null,
+  email: '',
   createdAt: '2026-01-15T10:00:00.000Z',
   ...extra,
 });
@@ -61,7 +62,7 @@ test('a member survives a trip to the sheet and back', () => {
 test('date of birth, weight and height survive a trip to the sheet and back', () => {
   const m = member(1, { dateOfBirth: '1998-03-12', weightKg: 72.5, heightCm: 175 });
   const row = memberToRow(m);
-  assert.deepEqual(row.slice(-3), ['1998-03-12', 72.5, 175]);
+  assert.deepEqual(row.slice(10, 13), ['1998-03-12', 72.5, 175]);
   assert.deepEqual(rowToMember(row), { ...m, createdAt: '2026-01-15' });
   // hand-typed cells are read forgivingly; rubbish becomes "not recorded"
   const typed = rowToMember([...memberToRow(member(2)).slice(0, 10), '12/03/1998', ' 72,5 ', 'tall']);
@@ -99,6 +100,17 @@ test('add writes the header first when the tab is empty', async () => {
   assert.equal(members.length, 1);
   assert.deepEqual(state.rows[0], HEADERS);
   assert.equal(state.rows[1][0], 'GYM-000001');
+});
+
+test('a member\'s email is saved in the Email column and read back; old rows have none', async () => {
+  const oldHeader = HEADERS.slice(0, 13); // before the Email column existed
+  const oldRow = memberToRow(member(1)).slice(0, 13);
+  const { store, state } = fakeGoogle({ rows: [oldHeader, oldRow] });
+  assert.equal((await store.list())[0].email, '');
+  await store.add([member(2, { email: 'ravi@example.com' })]);
+  assert.deepEqual(state.rows[0], HEADERS);
+  assert.equal(state.rows[2][HEADERS.indexOf('Email')], 'ravi@example.com');
+  assert.equal((await store.list())[1].email, 'ravi@example.com');
 });
 
 test('a sheet from before packages existed gets the newer headers and still lists old members', async () => {

@@ -10,10 +10,21 @@
 //   MINOR  new features            1.0.1 -> 1.1.0
 //   MAJOR  big or breaking change  1.1.0 -> 2.0.0
 
-export const VERSION = '1.0.1';
+export const VERSION = '1.0.2';
 
 // Newest first. Shown when someone clicks the version number in the profile menu.
 export const RELEASES = [
+  {
+    version: '1.0.2',
+    date: '2026-12-01',
+    title: 'Easier member registration and member emails',
+    notes: [
+      'Adding a member now shows a “Member added” pop-up right where you are, instead of a message at the top of the page that you had to scroll up to see.',
+      'The pop-up has two buttons: “Home” takes you to the Members list, and “Add new member” gives you a fresh, blank form.',
+      'New: an optional Email box when adding or editing a member, so you can contact your members by email. The address is checked, saved in a new Email column of your Google Sheet (added automatically to existing sheets), shown on the member’s card as a link that opens your email app, and the Members search finds members by email.',
+      'Height can now be entered in feet as well as centimetres. Switch between cm and ft next to the Height box and type 5.9 (or 5\'9) for 5 ft 9 in; the app shows the centimetres it saved. This works when adding and editing a member.',
+    ],
+  },
   {
     version: '1.0.1',
     date: '2026-11-23',

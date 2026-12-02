@@ -1,13 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import BodyStatsFields from './BodyStatsFields.jsx';
 import {
-  PLAN_NAMES, PACKAGES, PACKAGE_NAMES, DEFAULT_PACKAGE, suggestedFee, planFromFee, createMember, normalizePhone,
+  PLAN_NAMES, PACKAGES, PACKAGE_NAMES, DEFAULT_PACKAGE, suggestedFee, planFromFee, createMember, normalizeEmail, normalizePhone,
   formatPhone, findByPhone, calculateExpiry, formatDate, isValidISODate, todayISO,
 } from '../lib/members.js';
 
 const emptyForm = () => ({
   name: '',
   phone: '',
+  email: '',
   gymPackage: DEFAULT_PACKAGE,
   plan: 'Monthly',
   fee: String(suggestedFee(DEFAULT_PACKAGE, 'Monthly')),
@@ -47,6 +48,7 @@ export default function MemberForm({ members, onAdd, onHome }) {
 
   const standardFee = suggestedFee(form.gymPackage, form.plan);
 
+  const cleanEmail = normalizeEmail(form.email);
   const cleanPhone = normalizePhone(form.phone);
   const duplicate = cleanPhone ? findByPhone(members, cleanPhone) : null;
   const expiry = useMemo(
@@ -126,6 +128,23 @@ export default function MemberForm({ members, onAdd, onHome }) {
                 : cleanPhone
                   ? `Will be saved as ${formatPhone(cleanPhone)}`
                   : 'Enter a 10-digit mobile number'}
+            </small>
+          )}
+        </label>
+
+        <label>
+          Email <span className="hint muted">(optional)</span>
+          <input
+            type="email"
+            value={form.email}
+            onChange={set('email')}
+            placeholder="name@example.com"
+            inputMode="email"
+            autoComplete="off"
+          />
+          {form.email.trim() && (
+            <small className={cleanEmail ? 'hint good' : 'hint bad'}>
+              {cleanEmail ? 'We will use this to contact the member' : 'Enter a valid email address'}
             </small>
           )}
         </label>

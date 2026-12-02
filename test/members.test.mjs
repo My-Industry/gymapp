@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {
   normalizePhone, addMonths, calculateExpiry, parseAnyDate, parsePlan,
   nextMemberId, createMember, prepareImport, memberStatus, formatPhone, parsePackage, suggestedFee,
-  compareIds, isListedMember, whatsappLink, matchesFilters, calculateBmi, bmiCategory, ageFromDob,
+  compareIds, isListedMember, whatsappLink, matchesFilters, calculateBmi, bmiCategory, ageFromDob, normalizeEmail,
 } from '../src/lib/members.js';
 
 test('packages: prices, names and suggested fee', () => {
@@ -33,6 +33,21 @@ test('import reads a Package column, and an old "Package" duration column still 
   assert.equal(r.ready[0].gymPackage, 'Gym + Cardio');
   assert.equal(r.ready[1].plan, 'Yearly');
   assert.equal(r.ready[1].gymPackage, 'Basic Gym');
+});
+
+test('email is optional, tidied up, and rejected when it is not an address', () => {
+  assert.equal(normalizeEmail('  Ravi.Kumar@Gmail.COM '), 'ravi.kumar@gmail.com');
+  assert.equal(normalizeEmail('ravi@gmail'), '');
+  assert.equal(normalizeEmail('ravi gmail.com'), '');
+  assert.equal(normalizeEmail('a@b.com, c@d.com'), '');
+  assert.equal(normalizeEmail(''), '');
+
+  const base = { name: 'Ravi', phone: '98765 43210', plan: 'Monthly', fee: 500, startDate: '2026-01-15' };
+  assert.equal(createMember(base, []).member.email, ''); // left blank: fine
+  assert.equal(createMember({ ...base, email: ' Ravi@Gmail.com ' }, []).member.email, 'ravi@gmail.com');
+  const bad = createMember({ ...base, email: 'not-an-email' }, []);
+  assert.equal(bad.member, null);
+  assert.deepEqual(bad.errors, ['Email is not a valid email address']);
 });
 
 test('phone numbers are cleaned and get the 91 prefix', () => {
@@ -207,4 +222,30 @@ test('date of birth, weight and height are optional, checked when given, and sav
   assert.match(errs({ heightCm: 3 }), /Height must be between 50 and 250 cm/);
   assert.match(errs({ heightCm: 1.75 }), /Height must be between 50 and 250 cm/); // metres typed by mistake
   assert.equal(errs({ weightKg: '', heightCm: '', dateOfBirth: '' }), '');
+});
+
+import { dashboardStats } from '../src/lib/dashboard.js';
+
+test('dashboard: counts, attention order and joined-this-month (no money)', () => {
+  const m = (id, expiryDate, extra = {}) => ({
+    id, name: id, phone: '919876543210', plan: 'Monthly', gymPackage: 'Basic Gym', fee: 500,
+    startDate: '2026-11-01', expiryDate, createdAt: '2026-11-02T10:00:00.000Z', ...extra,
+  });
+  const members = [
+    m('A', '2026-12-30'),                                        // active
+    m('B', '2026-12-05'),                                        // expiring in 4 days
+    m('C', '2026-12-02'),                                        // expiring in 1 day
+    m('D', '2026-12-01', { gymPackage: 'Gym + Cardio' }),        // expires today
+    m('E', '2026-11-20', { createdAt: '2026-10-05T00:00:00Z' }), // expired last month: not listed
+    m('F', '2026-12-30', { createdAt: '2026-12-01T00:00:00Z', plan: '2 Months' }),
+  ];
+  const s = dashboardStats(members, '2026-12-01');
+  assert.deepEqual(s.counts, { listed: 5, active: 5, expiring: 3, expired: 0 });
+  assert.deepEqual(s.attention.map((x) => x.id), ['D', 'C', 'B']);
+  assert.deepEqual(s.joined, { thisMonth: 1, lastMonth: 4 });
+  assert.deepEqual(s.byPackage, [{ label: 'Basic Gym', count: 4 }, { label: 'Gym + Cardio', count: 1 }]);
+  assert.ok(s.byPlan.some((x) => x.label === 'Other' && x.count === 1));
+  assert.equal(JSON.stringify(s).includes('fee'), false);
+  // January: "last month" is December of the previous year.
+  assert.equal(dashboardStats([m('Z', '2027-01-20', { createdAt: '2026-12-15T00:00:00Z' })], '2027-01-10').joined.lastMonth, 1);
 });
