@@ -10,10 +10,21 @@
 //   MINOR  new features            1.0.1 -> 1.1.0
 //   MAJOR  big or breaking change  1.1.0 -> 2.0.0
 
-export const VERSION = '1.0.2';
+export const VERSION = '1.0.3';
 
 // Newest first. Shown when someone clicks the version number in the profile menu.
 export const RELEASES = [
+  {
+    version: '1.0.3',
+    date: '2026-12-03',
+    title: 'Plan reminders and member cards from Monthly records',
+    notes: [
+      'New: click any row in Monthly records to open that member’s card. “Back to monthly records” takes you back to where you were. For a member you have deleted, the card shows the details saved for that month.',
+      'New: a Reminder button on the card of a member whose plan has expired or expires within 7 days, with two choices: WhatsApp or Email.',
+      'New: the reminder email shows the member’s plan details and expiry date, under your gym’s name (your username). It needs an email address saved for the member, and “Email sent successfully” appears once it has gone.',
+      'Monthly records now show a red “Expired” tag once a member’s plan has run out, and the totals at the top count them.',
+    ],
+  },
   {
     version: '1.0.2',
     date: '2026-12-01',

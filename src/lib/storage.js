@@ -58,6 +58,11 @@ export async function deleteMember(id) {
   return call('DELETE', { id });
 }
 
+/** Emails the "your plan has expired / is about to expire" reminder to one member. Returns { sent: true }. */
+export async function sendReminder(id) {
+  return call('POST', { id }, '/api/remind');
+}
+
 // ---- members saved by the old localStorage version -------------------------
 
 const LEGACY_KEY = 'gym-manager.members.v1';

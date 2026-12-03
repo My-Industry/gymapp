@@ -1,6 +1,8 @@
 // HTML + plain-text bodies for the emails the app sends. Files/folders starting with "_" inside /api
 // are NOT exposed as endpoints. Email clients ignore most CSS, so this is table-based with inline styles.
 
+import { formatDate } from '../../src/lib/members.js';
+
 export const APP_NAME = 'Gym Application';
 export const COMPANY = 'My Industry';
 
@@ -24,7 +26,10 @@ const FEATURES = [
 ];
 
 /** Shared card: header band, white body, footer. `body` is trusted, already-escaped HTML. */
-function shell({ preheader, body }) {
+function shell({
+  preheader, body, brand = APP_NAME,
+  note = `You received this email because an account was created on ${APP_NAME} with this address.`,
+}) {
   const year = new Date().getFullYear();
   return `<!doctype html>
 <html lang="en">
@@ -32,7 +37,7 @@ function shell({ preheader, body }) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light only">
-<title>${escapeHtml(APP_NAME)}</title>
+<title>${escapeHtml(brand)}</title>
 </head>
 <body style="margin:0;padding:0;background:${PAGE_BG};">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}</div>
@@ -41,9 +46,9 @@ function shell({ preheader, body }) {
     <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e5e7eb;">
       <tr><td bgcolor="${ACCENT}" style="background:${ACCENT};padding:28px 32px;font-family:${FONT};">
         <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-          <td width="44" height="44" align="center" valign="middle" bgcolor="#ffffff" style="width:44px;height:44px;background:#ffffff;border-radius:10px;font-family:${FONT};font-size:22px;font-weight:800;color:${ACCENT};line-height:44px;">G</td>
+          <td width="44" height="44" align="center" valign="middle" bgcolor="#ffffff" style="width:44px;height:44px;background:#ffffff;border-radius:10px;font-family:${FONT};font-size:22px;font-weight:800;color:${ACCENT};line-height:44px;">${escapeHtml(brand.charAt(0).toUpperCase())}</td>
           <td style="padding-left:14px;font-family:${FONT};">
-            <div style="font-size:20px;font-weight:700;color:#ffffff;line-height:1.2;">${escapeHtml(APP_NAME)}</div>
+            <div style="font-size:20px;font-weight:700;color:#ffffff;line-height:1.2;">${escapeHtml(brand)}</div>
             <div style="font-size:12px;color:#ffe4dc;letter-spacing:.4px;margin-top:2px;">Powered by ${escapeHtml(COMPANY)}</div>
           </td>
         </tr></table>
@@ -53,13 +58,13 @@ function shell({ preheader, body }) {
       </td></tr>
       <tr><td style="padding:0 32px;"><div style="border-top:1px solid #eceef1;height:1px;line-height:1px;font-size:1px;">&nbsp;</div></td></tr>
       <tr><td align="center" style="padding:22px 32px 30px;font-family:${FONT};font-size:12px;line-height:1.7;color:${MUTED};">
-        <div style="font-weight:600;color:${INK};">${escapeHtml(APP_NAME)}</div>
+        <div style="font-weight:600;color:${INK};">${escapeHtml(brand)}</div>
         <div>Powered by ${escapeHtml(COMPANY)}</div>
         <div style="margin-top:6px;">&copy; ${year} ${escapeHtml(COMPANY)}. All rights reserved.</div>
       </td></tr>
     </table>
     <div style="max-width:600px;font-family:${FONT};font-size:11px;line-height:1.6;color:#9ca3af;padding:14px 12px 0;">
-      You received this email because an account was created on ${escapeHtml(APP_NAME)} with this address.
+      ${escapeHtml(note)}
     </div>
   </td></tr>
 </table>
@@ -116,5 +121,80 @@ export function welcomeEmail({ username, appUrl }) {
     subject: `Welcome to ${APP_NAME}`,
     text,
     html: shell({ preheader: `Your ${APP_NAME} account is ready.`, body }),
+  };
+}
+
+/** The gym's name as shown to members: the manager's username with a capital first letter. */
+export function gymNameFor(username) {
+  const name = String(username ?? '').trim();
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** Plan reminder sent to a member. `daysLeft` is 0 (today) to 7, or negative once the plan has expired. */
+export function reminderEmail({ gymName, member, daysLeft }) {
+  const expired = daysLeft < 0;
+  const days = Math.abs(daysLeft);
+  const count = `${days} day${days === 1 ? '' : 's'}`;
+  let when = daysLeft === 0 ? 'today' : daysLeft === 1 ? 'tomorrow' : `in ${count}`;
+  if (expired) when = days === 1 ? 'yesterday' : `${count} ago`;
+  const verb = expired ? 'expired' : 'expires';
+  let banner = daysLeft === 0 ? 'Expires today' : `${count} left`;
+  if (expired) banner = 'Plan expired';
+  const validity = `${expired ? 'Was valid' : 'Valid'} until`;
+  const advice = expired
+    ? 'Renew at the front desk to get back to training. If you have already renewed, you can ignore this reminder.'
+    : 'Renew at the front desk to keep training without a break. If you have already renewed, you can ignore this reminder.';
+  const expiry = formatDate(member.expiryDate);
+  const details = [
+    ['Member ID', member.id],
+    ['Package', member.gymPackage],
+    ['Duration', member.plan],
+    ['Expiry date', expiry],
+  ].filter(([, value]) => value);
+
+  const rows = details.map(([label, value]) => `
+          <tr>
+            <td style="padding:7px 0;font-family:${FONT};font-size:13px;color:${MUTED};">${label}</td>
+            <td align="right" style="padding:7px 0;font-family:${FONT};font-size:14px;font-weight:600;color:${INK};">${escapeHtml(value)}</td>
+          </tr>`).join('');
+
+  const body = `
+        <h1 style="margin:0 0 6px;font-size:24px;line-height:1.3;color:${INK};">Hi ${escapeHtml(member.name)},</h1>
+        <p style="margin:0 0 20px;">Your membership at <strong>${escapeHtml(gymName)}</strong> ${verb} <strong>${when}</strong>.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fdece6;border-radius:10px;margin-bottom:16px;"><tr>
+          <td align="center" style="padding:18px 20px;font-family:${FONT};">
+            <div style="font-size:30px;font-weight:800;color:${ACCENT_DARK};line-height:1.2;">${banner}</div>
+            <div style="font-size:13px;color:${ACCENT_DARK};margin-top:2px;">${validity} ${escapeHtml(expiry)}</div>
+          </td>
+        </tr></table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fafafa;border:1px solid #eceef1;border-radius:10px;"><tr><td style="padding:8px 20px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${rows}
+          </table>
+        </td></tr></table>
+        <p style="margin:20px 0 18px;">${advice}</p>
+        <p style="margin:0 0 24px;">See you at the gym,<br><strong>${escapeHtml(gymName)}</strong></p>`;
+
+  const text = [
+    `Hi ${member.name},`,
+    '',
+    `Your membership at ${gymName} ${verb} ${when} (${expiry}).`,
+    '',
+    ...details.map(([label, value]) => `${label}: ${value}`),
+    '',
+    advice,
+    '',
+    'See you at the gym,',
+    gymName,
+  ].join('\n');
+
+  return {
+    subject: `Your ${gymName} membership ${verb} ${when}`,
+    text,
+    html: shell({
+      brand: gymName,
+      preheader: `Your plan ${expired ? 'was' : 'is'} valid until ${expiry}.`,
+      note: `You received this email because you are a member of ${gymName}.`,
+      body,
+    }),
   };
 }
