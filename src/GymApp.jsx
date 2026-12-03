@@ -129,14 +129,14 @@ export default function GymApp({ user, role, onLogout }) {
     if (warning) setActionError(warning);
   });
 
-  const removeMember = (id) => {
+  const removeMember = (id) => (
     run(async () => {
       const { members: list, warning } = await deleteMember(id);
       setMembers(list);
       if (warning) setActionError(warning);
     })
-      .catch((err) => setActionError(`Couldn't delete: ${err.message}`));
-  };
+      .catch((err) => setActionError(`Couldn't delete: ${err.message}`))
+  );
 
   const uploadLegacy = () => {
     setMigrating(true);
@@ -322,7 +322,13 @@ export default function GymApp({ user, role, onLogout }) {
               onUnauthorized={onLogout}
             />
           ) : (
-            <MonthlyRecords onUnauthorized={onLogout} />
+            <MonthlyRecords
+              onUnauthorized={onLogout}
+              members={ready ? members : undefined}
+              onUpdate={editMember}
+              onDelete={removeMember}
+              onShowHistory={showHistoryFor}
+            />
           )
         )}
         {tab === 'settings' && (

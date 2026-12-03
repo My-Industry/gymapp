@@ -1,9 +1,11 @@
 import { calculateBmi, formatDate, formatPhone } from '../lib/members.js';
+import { shownTag } from '../lib/monthly.js';
 
 export const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
 // The table of monthly records. Each row needs `month` set; showMonth adds a Month column.
-export default function HistoryTable({ rows, showMonth, emptyText = 'No records match.' }) {
+// With onOpen, clicking a row (or pressing Enter on it) opens that member's card.
+export default function HistoryTable({ rows, showMonth, emptyText = 'No records match.', onOpen }) {
   return (
     <div className="table-wrap">
       <table className="history-table">
@@ -17,7 +19,18 @@ export default function HistoryTable({ rows, showMonth, emptyText = 'No records 
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={`${r.month}-${r.id}`}>
+            <tr
+              key={`${r.month}-${r.id}`}
+              {...(onOpen && {
+                className: 'clickable',
+                tabIndex: 0,
+                onClick: () => onOpen(r),
+                onKeyDown: (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(r); }
+                },
+                'aria-label': `View details for ${r.name}`,
+              })}
+            >
               {showMonth && <td>{r.month}</td>}
               <td className="mono">{r.id}</td>
               <td>{r.name}<div className="muted small-text mono">{formatPhone(r.phone)}</div></td>
@@ -27,15 +40,12 @@ export default function HistoryTable({ rows, showMonth, emptyText = 'No records 
               </td>
               <td>{r.plan}</td>
               <td>{formatDate(r.startDate)}</td>
-              <td>
-                {formatDate(r.expiryDate)}
-                {r.status === 'Expired' && <div className="muted small-text">Expired</div>}
-              </td>
+              <td>{formatDate(r.expiryDate)}</td>
               <td className="num">{r.fee ? inr.format(r.fee) : '—'}</td>
               <td className="num">{r.weightKg ? `${r.weightKg} kg` : '—'}</td>
               <td className="num">{r.heightCm ? `${r.heightCm} cm` : '—'}</td>
               <td className="num">{calculateBmi(r.weightKg, r.heightCm) ?? '—'}</td>
-              <td><span className={`badge tag-${String(r.tag).toLowerCase()}`}>{r.tag}</span></td>
+              <td><span className={`badge tag-${String(shownTag(r)).toLowerCase()}`}>{shownTag(r)}</span></td>
             </tr>
           ))}
           {rows.length === 0 && (

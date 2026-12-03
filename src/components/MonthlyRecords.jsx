@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadHistory } from '../lib/storage.js';
+import { shownTag } from '../lib/monthly.js';
 import HistoryTable, { inr } from './HistoryTable.jsx';
+import MemberDetail from './MemberDetail.jsx';
+import RecordCard from './RecordCard.jsx';
 
-const TAG_ORDER = ['New', 'Renewed', 'Upgraded', 'Existing', 'Left'];
+const TAG_ORDER = ['New', 'Renewed', 'Upgraded', 'Existing', 'Expired', 'Left'];
 
 // One tab of the Google Sheet per month. Pick a month, or "All months" to follow a member through time.
-export default function MonthlyRecords({ initialSearch = '', onUnauthorized }) {
+export default function MonthlyRecords({
+  initialSearch = '', onUnauthorized, members, onUpdate, onDelete, onShowHistory,
+}) {
   const [state, setState] = useState({ status: 'loading', months: [], error: '' });
   const [month, setMonth] = useState(initialSearch ? 'all' : '');
   const [query, setQuery] = useState(initialSearch);
+
+  const [opened, setOpened] = useState(null); // { row, live }: the record whose card is open
+  const [version, setVersion] = useState(0); // bumped after a change so the records are read again
 
   const unauthorized = useRef(onUnauthorized);
   unauthorized.current = onUnauthorized;
@@ -25,7 +33,7 @@ export default function MonthlyRecords({ initialSearch = '', onUnauthorized }) {
         setState({ status: 'error', months: [], error: err.message, code: err.code });
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [version]);
 
   const { months } = state;
   const selected = month || months[0]?.month || 'all'; // newest month until the user picks another
@@ -48,11 +56,40 @@ export default function MonthlyRecords({ initialSearch = '', onUnauthorized }) {
     const counts = {};
     let fees = 0;
     for (const r of rows) {
-      counts[r.tag] = (counts[r.tag] || 0) + 1;
+      const tag = shownTag(r);
+      counts[tag] = (counts[tag] || 0) + 1;
       fees += r.fee;
     }
     return { counts, fees };
   }, [rows]);
+
+  // `live`: the record belongs to someone still registered. IDs can be reused after a delete,
+  // so the name or phone has to match as well.
+  const openRecord = (row) => {
+    const live = members.some((m) => m.id === row.id && (m.phone === row.phone || m.name === row.name));
+    setOpened({ row, live });
+    window.scrollTo(0, 0);
+  };
+  const reload = () => setVersion((v) => v + 1);
+
+  if (opened) {
+    const member = opened.live ? members.find((m) => m.id === opened.row.id) : null;
+    const back = () => setOpened(null);
+    return member ? (
+      <MemberDetail
+        key={member.id}
+        member={member}
+        members={members}
+        backLabel="Back to monthly records"
+        onBack={back}
+        onUpdate={async (updated) => { await onUpdate(updated); reload(); }}
+        onDelete={(id) => onDelete(id).then(reload)}
+        onShowHistory={onShowHistory}
+      />
+    ) : (
+      <RecordCard row={opened.row} onBack={back} />
+    );
+  }
 
   if (state.status === 'loading') return <p className="muted">Loading monthly records…</p>;
   if (state.status === 'error') {
@@ -99,7 +136,7 @@ export default function MonthlyRecords({ initialSearch = '', onUnauthorized }) {
         <div className="stat"><b>{inr.format(summary.fees)}</b> fees collected</div>
       </div>
 
-      <HistoryTable rows={rows} showMonth={showAll} />
+      <HistoryTable rows={rows} showMonth={showAll} onOpen={members && openRecord} />
     </section>
   );
 }

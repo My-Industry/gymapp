@@ -248,13 +248,13 @@ textarea.entry {
 .badge.tag-renewed, .stat.tag-renewed { background: #e6f0fd; color: #1f5fbf; }
 .badge.tag-upgraded, .stat.tag-upgraded { background: #f1e8fb; color: #6b32b0; }
 .badge.tag-existing, .stat.tag-existing { background: #e9ebef; color: var(--muted); }
-.badge.tag-left, .stat.tag-left { background: var(--bad-bg); color: var(--bad); }
+.badge.tag-left, .stat.tag-left, .badge.tag-expired, .stat.tag-expired { background: var(--bad-bg); color: var(--bad); }
 
 /* Whole row opens the member's details. */
-.member-table tr.clickable { cursor: pointer; }
-.member-table tr.clickable:hover td { background: #f7f8fa; }
-.member-table tr.clickable:active td { background: #eef0f3; }
-.member-table tr.clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.member-table tr.clickable, .history-table tr.clickable { cursor: pointer; }
+.member-table tr.clickable:hover td, .history-table tr.clickable:hover td { background: #f7f8fa; }
+.member-table tr.clickable:active td, .history-table tr.clickable:active td { background: #eef0f3; }
+.member-table tr.clickable:focus-visible, .history-table tr.clickable:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* "Coming soon" option on the Backup page. */
 .card-title { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .4rem; }
@@ -547,3 +547,20 @@ button.home-tile:hover { border-color: var(--accent); }
   .home-tile b { font-size: 1.5rem; }
   .home-split { grid-template-columns: 1fr; gap: 0; }
 }
+
+/* Plan-expiry reminder on the member card. */
+.reminder {
+  margin: 1rem 0; padding: .85rem 1rem; border-radius: 10px;
+  background: var(--warn-bg); display: grid; gap: .65rem;
+}
+.reminder-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.reminder-head span { color: var(--warn); font-weight: 600; font-size: .9rem; }
+.reminder.expired { background: var(--bad-bg); }
+.reminder.expired .reminder-head span { color: var(--bad); }
+.reminder p { margin: 0; font-size: .85rem; }
+.reminder .alert { margin: 0; }
+.wa-option {
+  display: inline-flex; align-items: center; gap: .45rem; padding: .6rem 1rem; border-radius: 8px;
+  background: #25d366; color: #fff; font-weight: 600; text-decoration: none;
+}
+.wa-option:hover { background: #1ebe5a; }

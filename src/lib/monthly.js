@@ -74,6 +74,16 @@ export function todayInIndia(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now); // YYYY-MM-DD
 }
 
+/**
+ * The tag to show for a month row: "Expired" once its plan has run out, otherwise the saved tag.
+ * The sheet marks a row Expired as soon as the plan ends before the month does, so the date is
+ * checked too: a plan ending later this month is still running. "Left" always stays "Left".
+ */
+export function shownTag(row, today = todayInIndia()) {
+  const expired = row.tag !== TAGS.LEFT && row.status === 'Expired' && row.expiryDate < today;
+  return expired ? 'Expired' : row.tag;
+}
+
 /* ------------------------------------------------------------------- rows */
 // A month row: { id, name, phone, gymPackage, plan, startDate, expiryDate, fee, tag, upgradedFrom, status }
 

@@ -1,7 +1,7 @@
 // Sends email through Gmail SMTP with an App Password (MAIL_USER, MAIL_APP_PASSWORD, MAIL_FROM).
 // Files/folders starting with "_" inside /api are NOT exposed as endpoints.
 import nodemailer from 'nodemailer';
-import { welcomeEmail } from './emailTemplates.js';
+import { gymNameFor, reminderEmail, welcomeEmail } from './emailTemplates.js';
 
 let testTransport = null; // tests only: stands in for Gmail
 export function setMailTransportForTests(transport) { testTransport = transport; }
@@ -33,11 +33,18 @@ function getTransport(env = process.env) {
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/** Sends one email. Returns { sent: boolean }. Throws if the mail server rejects it. */
-export async function sendMail({ to, subject, text, html }, env = process.env) {
+/**
+ * Sends one email. Returns { sent: boolean }. Throws if the mail server rejects it.
+ * `fromName` replaces the sender's display name; the address stays the configured one.
+ */
+export async function sendMail({ to, subject, text, html, fromName }, env = process.env) {
   const transport = getTransport(env);
   if (!transport) return { sent: false };
-  await transport.sendMail({ from: env.MAIL_FROM || env.MAIL_USER, to, subject, text, html });
+  const configured = env.MAIL_FROM || env.MAIL_USER;
+  const from = fromName
+    ? { name: fromName, address: /<([^>]+)>/.exec(configured || '')?.[1] || configured }
+    : configured;
+  await transport.sendMail({ from, to, subject, text, html });
   return { sent: true };
 }
 
@@ -63,4 +70,11 @@ export async function sendWelcomeEmail({ to, username, appUrl }) {
   if (!to) return { sent: false };
   const { subject, text, html } = welcomeEmail({ username, appUrl });
   return sendMail({ to, subject, text, html });
+}
+
+/** Plan-expiry reminder to a member, signed with the gym's name. Returns { sent: boolean }. */
+export async function sendReminderEmail({ username, member, daysLeft }) {
+  const gymName = gymNameFor(username);
+  const { subject, text, html } = reminderEmail({ gymName, member, daysLeft });
+  return sendMail({ to: member.email, subject, text, html, fromName: gymName });
 }
