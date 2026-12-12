@@ -3,6 +3,7 @@ import { loadHistory } from '../lib/storage.js';
 import { calculateBmi, formatDate } from '../lib/members.js';
 import { measurementProgress, memberHistory } from '../lib/monthly.js';
 import HistoryTable, { inr } from './HistoryTable.jsx';
+import LiftLoader from './LiftLoader.jsx';
 
 // "70 kg" with how much it moved since the first month it was recorded.
 function ProgressTile({ label, unit, track }) {
@@ -84,7 +85,7 @@ export default function MemberHistory({ memberId, member, onBack, onAllRecords, 
         </>
       )}
 
-      {state.status === 'loading' && <p className="muted">Loading records…</p>}
+      {state.status === 'loading' && <LiftLoader label="Loading records…" />}
       {state.status === 'error' && <div className="alert error">Couldn't load the monthly records. {state.error}</div>}
       {state.status === 'ready' && (
         <HistoryTable

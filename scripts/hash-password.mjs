@@ -44,5 +44,5 @@ if (password.length < 8) {
   console.error('Use at least 8 characters.');
   process.exit(1);
 }
-console.log('\nPut this after the username in AUTH_USERS, e.g.  owner:<hash>\n');
+console.log('\nPut this after the username in AUTH_USERS (e.g.  owner:<hash>), or use it as SUPERADMIN_PASSWORD_HASH.\n');
 console.log(hashPassword(password));

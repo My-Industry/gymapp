@@ -4,6 +4,7 @@ import { gymNameFor, reminderEmail } from '../api/_lib/emailTemplates.js';
 import { sendReminderEmail, setMailTransportForTests } from '../api/_lib/mailer.js';
 import remind from '../api/remind.js';
 import { shownTag } from '../src/lib/monthly.js';
+import { whatsappReminderLink } from '../src/lib/members.js';
 
 const member = {
   id: 'GYM-007', name: 'Ravi <b>', email: 'ravi@example.com', gymPackage: 'Basic Gym', plan: 'Monthly', expiryDate: '2026-12-08',
@@ -60,4 +61,25 @@ test('a monthly record shows Expired only once its plan has really run out', () 
   assert.equal(shownTag({ ...row, expiryDate: '2026-12-22' }, '2026-12-03'), 'Existing'); // still running
   assert.equal(shownTag({ ...row, status: 'Active' }, '2026-12-03'), 'Existing'); // ran the whole month
   assert.equal(shownTag({ ...row, tag: 'Left' }, '2026-12-03'), 'Left');
+});
+
+test('the WhatsApp reminder has the message typed in', () => {
+  const who = { name: 'Sachin', phone: '919876543210', expiryDate: '2026-11-16' };
+  const message = (today) => new URL(whatsappReminderLink(who, 'Powerfit', today)).searchParams.get('text');
+  assert.ok(whatsappReminderLink(who, 'Powerfit').startsWith('https://wa.me/919876543210?text='));
+  assert.equal(message('2026-11-16'), [
+    'Hi Sachin,',
+    '',
+    'Your membership at Powerfit *expires today* (16 Nov 2026). ⏰',
+    '',
+    'Renew today to keep your access active and stay on track with your fitness goals.',
+    '',
+    'Reply here if you have any questions. 🙌',
+    '',
+    'Regards Powerfit',
+  ].join('\n'));
+  assert.match(message('2026-11-15'), /\*expires tomorrow\*/);
+  assert.match(message('2026-11-11'), /\*expires in 5 days\*/);
+  assert.match(message('2026-12-12'), /\*has expired\* \(16 Nov 2026\)[\s\S]*get your access back/);
+  assert.equal(whatsappReminderLink({ ...who, phone: '12' }, 'Powerfit'), null);
 });

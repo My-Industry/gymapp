@@ -5,6 +5,8 @@
 //   Accounts tab         Username | Password Hash | Email | Role | Created At |
 //                        Service Account Email | Private Key (encrypted) | Sheet Link
 //   Password Resets tab  Username | Token Hash | Expires At | Created At | Used
+//   Super Admins tab     Username | Email | Password Hash | Created At | Invite Token Hash | Invite Expires At
+//                        (the application owner's console; see superadmin.js and scripts/create-superadmin.mjs)
 //
 // The last three Accounts columns are a gym's own Google connection (see api/connection.js).
 // Only password HASHES are stored, reset tokens are stored as hashes too, and the private key is
@@ -19,7 +21,9 @@ export const ACCOUNT_HEADERS = [
   'Service Account Email', 'Private Key (encrypted)', 'Sheet Link',
 ];
 export const RESET_HEADERS = ['Username', 'Token Hash', 'Expires At', 'Created At', 'Used'];
+export const SUPER_HEADERS = ['Username', 'Email', 'Password Hash', 'Created At', 'Invite Token Hash', 'Invite Expires At'];
 const ACCOUNTS_TAB = 'Accounts';
+const SUPER_TAB = 'Super Admins';
 const RESETS_TAB = 'Password Resets';
 const lastColumn = (headers) => String.fromCharCode(64 + headers.length); // 5 -> "E", 8 -> "H"
 
@@ -221,9 +225,83 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
     await writeRow(RESETS_TAB, RESET_HEADERS, reset.row, [reset.username, reset.tokenHash, reset.expiresAt, reset.createdAt, 'Yes']);
   }
 
+  // ---- super admins (the owner's console) ----------------------------------
+
+  let superCache = null; // { list, at }
+
+  const toSuper = ({ values, row }) => ({
+    username: clean(values[0]).toLowerCase(),
+    email: clean(values[1]).toLowerCase(),
+    hash: clean(values[2]), // empty until they choose a password from the emailed link
+    createdAt: clean(values[3]),
+    inviteHash: clean(values[4]),
+    inviteExpires: Number(values[5]) || 0,
+    row,
+  });
+  const superValues = (a) => [a.username, a.email, a.hash || '', a.createdAt || '', a.inviteHash || '', a.inviteExpires || ''];
+
+  /** Every super admin, pending ones (no password yet) included. Always reads the sheet. */
+  async function listSuperAdmins() {
+    return (await readRows(SUPER_TAB, SUPER_HEADERS)).map(toSuper);
+  }
+
+  async function superAdminsCached(maxAgeMs = CACHE_MS) {
+    if (superCache && now() - superCache.at < maxAgeMs) return superCache.list;
+    try {
+      const list = await listSuperAdmins();
+      superCache = { list, at: now() };
+      return list;
+    } catch (err) {
+      if (superCache) return superCache.list;
+      throw err;
+    }
+  }
+
+  /** A super admin who has a password (a pending invite can't sign in). Removing the row signs them out within seconds. */
+  async function findActiveSuperAdmin(username) {
+    const name = clean(username).toLowerCase();
+    const find = (list) => list.find((a) => a.username === name && a.hash) || null;
+    return find(await superAdminsCached()) || find(await superAdminsCached(REFRESH_MS));
+  }
+
+  /** Adds a pending super admin. Throws SheetsError('conflict') when the username or email is already used. */
+  async function addSuperAdmin({ username, email }) {
+    const name = clean(username).toLowerCase();
+    const mail = clean(email).toLowerCase();
+    const all = await listSuperAdmins();
+    if (all.some((a) => a.username === name || a.email === mail)) {
+      throw new SheetsError('conflict', 'That username or email already belongs to a super admin.', 409);
+    }
+    await appendRow(SUPER_TAB, SUPER_HEADERS, superValues({ username: name, email: mail, createdAt: new Date(now()).toISOString() }));
+    superCache = null;
+  }
+
+  /** Saves (or, with '' and 0, clears) the one-time set-password link of this super admin. Only its hash is stored. */
+  async function setSuperInvite(username, inviteHash, inviteExpires) {
+    const admin = (await listSuperAdmins()).find((a) => a.username === clean(username).toLowerCase());
+    if (!admin) throw new SheetsError('not-found-account', 'Super admin not found.', 404);
+    await writeRow(SUPER_TAB, SUPER_HEADERS, admin.row, superValues({ ...admin, inviteHash, inviteExpires }));
+    superCache = null;
+  }
+
+  /** The super admin whose unexpired set-password link has this hash, or null. */
+  async function findSuperInvite(inviteHash) {
+    const t = now();
+    return (await listSuperAdmins()).find((a) => a.inviteHash && a.inviteHash === inviteHash && a.inviteExpires > t) || null;
+  }
+
+  /** Sets their password and uses up the link in one write, so it can't be used twice. */
+  async function setSuperPassword(username, hash) {
+    const admin = (await listSuperAdmins()).find((a) => a.username === clean(username).toLowerCase());
+    if (!admin) throw new SheetsError('not-found-account', 'Super admin not found.', 404);
+    await writeRow(SUPER_TAB, SUPER_HEADERS, admin.row, superValues({ ...admin, hash, inviteHash: '', inviteExpires: 0 }));
+    superCache = null;
+  }
+
   return {
     list, listCached, findByUsername, findByEmail, add, isEmpty, setPassword, setConnection,
     hasRecentReset, createReset, removeReset, findReset, markResetUsed,
+    listSuperAdmins, findActiveSuperAdmin, addSuperAdmin, setSuperInvite, findSuperInvite, setSuperPassword,
   };
 }
 

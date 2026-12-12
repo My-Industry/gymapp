@@ -65,6 +65,18 @@ export async function sendPasswordResetEmail({ to, username, link }) {
   });
 }
 
+/** "Choose your password" email for a new super admin. Returns { sent: boolean }; the link is never logged. */
+export async function sendSuperAdminInviteEmail({ to, username, link, hours }) {
+  if (!to || !link) return { sent: false };
+  const name = escapeHtml(username);
+  return sendMail({
+    to,
+    subject: 'You have been added as a Super Admin',
+    text: `Hi ${username},\n\nYou have been added as a Super Admin of Gym Manager. Open this link within ${hours} hours to choose your password:\n\n${link}\n\nYour username is ${username}. If you weren't expecting this, ignore this email and nothing will happen.`,
+    html: `<p>Hi ${name},</p><p>You have been added as a <b>Super Admin</b> of Gym Manager. Use the button below within ${hours} hours to choose your password.</p><p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none">Choose my password</a></p><p>Your username is <b>${name}</b>. If you weren't expecting this, ignore this email and nothing will happen.</p>`,
+  });
+}
+
 /** Welcome card sent after sign up. Returns { sent: boolean }; never needs to block the sign up. */
 export async function sendWelcomeEmail({ to, username, appUrl }) {
   if (!to) return { sent: false };

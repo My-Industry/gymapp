@@ -20,6 +20,21 @@ npm run dev      # http://localhost:5173
 npm test         # tests for phone, date, ID, duplicate and import rules
 ```
 
+## Super admin console (the application owner)
+`/superadmin/login` is the owner's console: how many gyms there are, how many students each has, and **Register new gym**.
+It is separate from gym accounts, and nobody can sign up for it. Make a super admin from your own machine:
+```bash
+npm run create-superadmin boss boss@example.com
+```
+(On PowerShell, npm drops `--flags`, so use the plain form above. For `--url` / `--resend`, run it with node:
+`node --env-file=.env.local scripts/create-superadmin.mjs --username boss --email boss@example.com --resend`.)
+This adds them to the **Super Admins** tab of the accounts sheet (created automatically) and emails a one-time link
+(valid 48 hours) to `/superadmin/set-password`, where they choose their password. Needs `GOOGLE_SHEET_ID_server`,
+`AUTH_SECRET` and the `MAIL_*` settings. The link points to `APP_URL`; when that isn't set it uses `http://localhost:5173` (works only on your own computer while `npm run dev` is running), so set `APP_URL` to your live address when inviting someone else.
+- Already a super admin and forgot the password? Run the node form above with `--resend`.
+- To remove a super admin, delete their row from the Super Admins tab; they are signed out within about 30 seconds.
+- The script uses whatever sheet `.env.local` points to. To create one for the live site, use the live settings.
+
 ## Versions and release notes
 The version number and the release notes live in code, in **`src/lib/version.js`**, and are edited by hand.
 People see them in the app: click the profile icon, then the version (e.g. `v1.0.0`) at the bottom left of the card.

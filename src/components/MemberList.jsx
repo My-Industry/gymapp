@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   PACKAGE_NAMES, PLAN_NAMES, STATUS_FILTERS, compareIds, formatDate, isListedMember,
-  matchesFilters, memberStatus, todayISO, whatsappLink,
+  matchesFilters, memberStatus, todayISO, whatsappReminderLink,
 } from '../lib/members.js';
 import MemberDetail from './MemberDetail.jsx';
 import WhatsAppIcon from './WhatsAppIcon.jsx';
@@ -17,7 +17,7 @@ function FilterIcon() {
 
 const NO_FILTERS = { status: 'all', gymPackage: 'all', plan: 'all' };
 
-export default function MemberList({ members, onDelete, onUpdate, onShowHistory, onAddClick, initialStatus = 'all' }) {
+export default function MemberList({ members, onDelete, onUpdate, onShowHistory, onAddClick, initialStatus = 'all', gymName }) {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState({ ...NO_FILTERS, status: initialStatus }); // Home's tiles open this pre-filtered
   const [filterOpen, setFilterOpen] = useState(false);
@@ -93,6 +93,7 @@ export default function MemberList({ members, onDelete, onUpdate, onShowHistory,
         onDelete={onDelete}
         onUpdate={onUpdate}
         onShowHistory={onShowHistory}
+        gymName={gymName}
       />
     );
   }
@@ -184,10 +185,10 @@ export default function MemberList({ members, onDelete, onUpdate, onShowHistory,
                 aria-label={`View details for ${m.name}`}
               >
                 <td className="m-notify">
-                  {m.status.key === 'expired' && whatsappLink(m.phone) && (
+                  {m.status.key === 'expired' && whatsappReminderLink(m, gymName) && (
                     <a
                       className="wa-btn"
-                      href={whatsappLink(m.phone)}
+                      href={whatsappReminderLink(m, gymName)}
                       target="_blank"
                       rel="noopener noreferrer"
                       title={`Notify ${m.name} on WhatsApp`}
