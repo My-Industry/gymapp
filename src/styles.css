@@ -564,3 +564,96 @@ button.home-tile:hover { border-color: var(--accent); }
   background: #25d366; color: #fff; font-weight: 600; text-decoration: none;
 }
 .wa-option:hover { background: #1ebe5a; }
+
+/* Super admin console (/superadmin/...). */
+.sa .topbar { align-items: center; }
+.sa-user { display: flex; align-items: center; gap: .6rem; }
+.sa-user .secondary { padding: .4rem .8rem; }
+.sa-tiles { grid-template-columns: repeat(3, 1fr); }
+.sa-actions { margin: 0; }
+.sa-bad { color: var(--bad); font-weight: 600; }
+.sa-creds { margin: .6rem 0; padding: .6rem .75rem; background: #fff; border-radius: 8px; color: var(--text); user-select: all; }
+@media (max-width: 720px) {
+  .sa-tiles { grid-template-columns: 1fr 1fr 1fr; }
+}
+
+/* ---------------------------------------------------------------- Lift loader */
+.lift-loader { display: flex; flex-direction: column; align-items: center; padding: 2rem 1rem; }
+.lift-loader svg { max-width: 100%; overflow: visible; }
+.lift-loader p { margin: .5rem 0 0; }
+
+.lift-skin { fill: #ffcf1f; stroke: #1c1f24; stroke-width: 2; }
+.lift-torso { fill: var(--accent); stroke: #1c1f24; stroke-width: 2; stroke-linejoin: round; }
+.lift-hips { fill: #2b2f36; stroke: #1c1f24; stroke-width: 2; }
+.lift-legs { fill: #2f62b8; stroke: #1c1f24; stroke-width: 2; }
+.lift-arm { fill: none; stroke: var(--accent-dark); stroke-width: 15; stroke-linecap: round; }
+.lift-elbow { fill: var(--accent-dark); }
+.lift-rod { fill: #9aa1ab; }
+.lift-plate { fill: #2b2f36; }
+.lift-shadow { fill: rgba(0, 0, 0, .1); }
+.lift-flush { fill: #e53935; opacity: 0; }
+.lift-calm { fill: #1c1f24; }
+.lift-line { fill: none; stroke: #1c1f24; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.lift-line.thin { stroke-width: 1.2; }
+.lift-teeth { fill: #fff; stroke: #1c1f24; stroke-width: 2; }
+.lift-strain, .lift-sweat { opacity: 0; }
+.lift-sweat { fill: #4aa8e8; }
+
+.lift-body, .lift-bar, .lift-forearm, .lift-flush, .lift-calm, .lift-strain, .lift-sweat {
+  animation: 2.8s ease-in-out infinite;
+}
+.lift-bar { animation-name: lift-bar; }
+.lift-forearm { animation-name: lift-forearm; transform-origin: 0 116px; }
+.lift-body { animation-name: lift-shake; }
+.lift-flush { animation-name: lift-flush; }
+.lift-calm { animation-name: lift-calm; }
+.lift-strain { animation-name: lift-strain; }
+.lift-sweat { animation-name: lift-sweat; }
+.lift-sweat.late { animation-delay: .35s; }
+
+/* Heave, sag, heave, sag, finally up, then drop. The bar and forearms must keep matching steps:
+   bar offset = 32px * (forearm scale - 1). */
+@keyframes lift-bar {
+  0%, 8% { transform: translateY(0); }
+  25% { transform: translateY(-24px); }
+  31% { transform: translateY(-20px); }
+  38% { transform: translateY(-27px); }
+  45% { transform: translateY(-23px); }
+  63%, 72% { transform: translateY(-56px); }
+  87%, 100% { transform: translateY(0); }
+}
+@keyframes lift-forearm {
+  0%, 8% { transform: scaleY(1); }
+  25% { transform: scaleY(.25); }
+  31% { transform: scaleY(.375); }
+  38% { transform: scaleY(.156); }
+  45% { transform: scaleY(.281); }
+  63%, 72% { transform: scaleY(-.75); }
+  87%, 100% { transform: scaleY(1); }
+}
+@keyframes lift-shake {
+  0%, 18%, 66%, 100% { transform: translateX(0); }
+  22%, 30%, 38%, 46%, 54%, 62% { transform: translateX(-1.8px); }
+  26%, 34%, 42%, 50%, 58% { transform: translateX(1.8px); }
+}
+@keyframes lift-flush { 0%, 12%, 85%, 100% { opacity: 0; } 45%, 66% { opacity: .5; } }
+@keyframes lift-calm { 0%, 16%, 74%, 100% { opacity: 1; } 18%, 72% { opacity: 0; } }
+@keyframes lift-strain { 0%, 16%, 74%, 100% { opacity: 0; } 18%, 72% { opacity: 1; } }
+@keyframes lift-sweat {
+  0%, 25% { opacity: 0; transform: translateY(0); }
+  35% { opacity: 1; }
+  70%, 100% { opacity: 0; transform: translateY(26px); }
+}
+
+/* ---------------------------------------------------------------- Transitions */
+.page-enter { animation: page-enter .28s ease-out; }
+@keyframes page-enter { from { opacity: 0; transform: translateY(8px); } }
+.modal-backdrop { animation: fade-in .2s ease-out; }
+.modal { animation: pop-in .25s ease-out; }
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(.92); } }
+
+/* People who ask their device for less motion get a still picture. */
+@media (prefers-reduced-motion: reduce) {
+  .lift-loader *, .page-enter, .modal-backdrop, .modal { animation: none !important; }
+}

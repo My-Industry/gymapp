@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { sendReminder } from '../lib/storage.js';
-import { formatDate, whatsappLink } from '../lib/members.js';
+import { formatDate, whatsappReminderLink } from '../lib/members.js';
 import WhatsAppIcon from './WhatsAppIcon.jsx';
 
 // Shown on the card of a member whose plan has expired or runs out within 7 days: remind them on WhatsApp or by email.
-export default function ExpiryReminder({ member }) {
+export default function ExpiryReminder({ member, gymName }) {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState({ status: 'idle', error: '' }); // 'idle' | 'sending' | 'sent' | 'error'
-  const link = whatsappLink(member.phone);
+  const link = whatsappReminderLink(member, gymName);
   const expired = member.status.key === 'expired';
 
   const sendEmail = async () => {

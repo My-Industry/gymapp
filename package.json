@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "node --test test/*.test.mjs",
     "hash-password": "node scripts/hash-password.mjs",
+    "create-superadmin": "node --env-file=.env.local scripts/create-superadmin.mjs",
     "test-mail": "node --env-file=.env.local scripts/test-mail.mjs"
   },
   "dependencies": {

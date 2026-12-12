@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import HomePage from './components/HomePage.jsx';
 import MemberForm from './components/MemberForm.jsx';
 import MemberList from './components/MemberList.jsx';
+import LiftLoader from './components/LiftLoader.jsx';
 import Settings from './components/Settings.jsx';
 import ProfileMenu from './components/ProfileMenu.jsx';
 import ReleaseNotes from './components/ReleaseNotes.jsx';
 import UserIcon from './components/UserIcon.jsx';
 import { VERSION } from './lib/version.js';
+import { gymNameFor } from './lib/members.js';
 import BackupChip from './components/BackupChip.jsx';
 import MonthlyRecords from './components/MonthlyRecords.jsx';
 import MemberHistory from './components/MemberHistory.jsx';
@@ -291,7 +293,10 @@ export default function GymApp({ user, role, onLogout }) {
       )}
 
       <main>
-        {showLoadProblem && load.status === 'loading' && <p className="muted">Loading members…</p>}
+        {/* The history pages show their own loader, so don't put a second lifter above it. */}
+        {showLoadProblem && tab !== 'history' && load.status === 'loading' && <LiftLoader label="Loading members… one more rep!" />}
+        {/* Re-keyed per tab so each page fades in when you switch to it. */}
+        <div key={tab} className="page-enter">
         {ready && tab === 'home' && (
           <HomePage
             members={members}
@@ -303,6 +308,7 @@ export default function GymApp({ user, role, onLogout }) {
           <MemberList
             key={memberStatusFilter}
             initialStatus={memberStatusFilter}
+            gymName={gymNameFor(user)}
             members={members}
             onDelete={removeMember}
             onUpdate={editMember}
@@ -328,6 +334,7 @@ export default function GymApp({ user, role, onLogout }) {
               onUpdate={editMember}
               onDelete={removeMember}
               onShowHistory={showHistoryFor}
+              gymName={gymNameFor(user)}
             />
           )
         )}
@@ -353,6 +360,7 @@ export default function GymApp({ user, role, onLogout }) {
         {tab === 'campaigns' && <CampaignsPage />}
         {tab === 'attendance' && <AttendancePage />}
         {tab === 'about' && <AboutPage onShowVersion={() => setShowNotes(true)} />}
+        </div>
       </main>
     </div>
   );

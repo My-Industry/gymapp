@@ -9,7 +9,7 @@ import ExpiryReminder from './ExpiryReminder.jsx';
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
 // One member's detail card, opened from the Members page or from Monthly records.
-export default function MemberDetail({ member, members, backLabel, onBack, onDelete, onUpdate, onShowHistory }) {
+export default function MemberDetail({ member, members, backLabel, onBack, onDelete, onUpdate, onShowHistory, gymName }) {
   const [editing, setEditing] = useState(false);
   const [measuring, setMeasuring] = useState(false); // the quick "update weight & height" form
   const [justSaved, setJustSaved] = useState(false);
@@ -51,7 +51,7 @@ export default function MemberDetail({ member, members, backLabel, onBack, onDel
         <MeasurementsForm member={member} onSave={save} onCancel={() => setMeasuring(false)} />
       ) : (
         <>
-          {m.status.key !== 'active' && <ExpiryReminder key={`${m.id}-${m.expiryDate}`} member={m} />}
+          {m.status.key !== 'active' && <ExpiryReminder key={`${m.id}-${m.expiryDate}`} member={m} gymName={gymName} />}
 
           <dl className="facts">
             <dt>Phone</dt><dd className="mono">{formatPhone(m.phone)}</dd>

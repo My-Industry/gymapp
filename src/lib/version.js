@@ -10,10 +10,21 @@
 //   MINOR  new features            1.0.1 -> 1.1.0
 //   MAJOR  big or breaking change  1.1.0 -> 2.0.0
 
-export const VERSION = '1.0.3';
+export const VERSION = '1.1.3';
 
 // Newest first. Shown when someone clicks the version number in the profile menu.
 export const RELEASES = [
+  {
+    version: '1.1.3',
+    date: '2026-12-12',
+    title: 'Home page, ready-written WhatsApp reminders and livelier loading',
+    notes: [
+      'New: a Home page opens first, showing active, expiring and expired members, who joined this month, who needs attention, and members by package and duration. Tap a count to see those members.',
+      'New: WhatsApp reminders now open with the message already typed, including the member’s name, expiry date and your gym’s name. Just check it and press Send.',
+      'New: a brick-figure lifter struggles through a biceps curl while members and monthly records load.',
+      'Pages now fade in when you switch between them, and pop-ups open smoothly. If your device is set to reduce motion, the animations are turned off.',
+    ],
+  },
   {
     version: '1.0.3',
     date: '2026-12-03',

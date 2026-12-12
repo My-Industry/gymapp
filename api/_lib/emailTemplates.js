@@ -1,7 +1,9 @@
 // HTML + plain-text bodies for the emails the app sends. Files/folders starting with "_" inside /api
 // are NOT exposed as endpoints. Email clients ignore most CSS, so this is table-based with inline styles.
 
-import { formatDate } from '../../src/lib/members.js';
+import { formatDate, gymNameFor } from '../../src/lib/members.js';
+
+export { gymNameFor };
 
 export const APP_NAME = 'Gym Application';
 export const COMPANY = 'My Industry';
@@ -122,12 +124,6 @@ export function welcomeEmail({ username, appUrl }) {
     text,
     html: shell({ preheader: `Your ${APP_NAME} account is ready.`, body }),
   };
-}
-
-/** The gym's name as shown to members: the manager's username with a capital first letter. */
-export function gymNameFor(username) {
-  const name = String(username ?? '').trim();
-  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 /** Plan reminder sent to a member. `daysLeft` is 0 (today) to 7, or negative once the plan has expired. */

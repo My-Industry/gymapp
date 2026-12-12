@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadHistory } from '../lib/storage.js';
 import { shownTag } from '../lib/monthly.js';
 import HistoryTable, { inr } from './HistoryTable.jsx';
+import LiftLoader from './LiftLoader.jsx';
 import MemberDetail from './MemberDetail.jsx';
 import RecordCard from './RecordCard.jsx';
 
@@ -9,7 +10,7 @@ const TAG_ORDER = ['New', 'Renewed', 'Upgraded', 'Existing', 'Expired', 'Left'];
 
 // One tab of the Google Sheet per month. Pick a month, or "All months" to follow a member through time.
 export default function MonthlyRecords({
-  initialSearch = '', onUnauthorized, members, onUpdate, onDelete, onShowHistory,
+  initialSearch = '', onUnauthorized, members, onUpdate, onDelete, onShowHistory, gymName,
 }) {
   const [state, setState] = useState({ status: 'loading', months: [], error: '' });
   const [month, setMonth] = useState(initialSearch ? 'all' : '');
@@ -85,13 +86,14 @@ export default function MonthlyRecords({
         onUpdate={async (updated) => { await onUpdate(updated); reload(); }}
         onDelete={(id) => onDelete(id).then(reload)}
         onShowHistory={onShowHistory}
+        gymName={gymName}
       />
     ) : (
       <RecordCard row={opened.row} onBack={back} />
     );
   }
 
-  if (state.status === 'loading') return <p className="muted">Loading monthly records…</p>;
+  if (state.status === 'loading') return <LiftLoader label="Loading monthly records…" />;
   if (state.status === 'error') {
     return (
       <div className="alert error">

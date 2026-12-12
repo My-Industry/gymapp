@@ -251,6 +251,35 @@ export function whatsappLink(phone) {
   return digits.length === 12 && digits.startsWith('91') ? `https://wa.me/${digits}` : null;
 }
 
+/** The gym's name as shown to members: the manager's username with a capital first letter. */
+export function gymNameFor(username) {
+  const name = String(username ?? '').trim();
+  return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+/** WhatsApp chat link with the fee reminder already typed (the manager still presses Send), or null. */
+export function whatsappReminderLink(member, gymName, today = todayISO()) {
+  const link = whatsappLink(member.phone);
+  if (!link) return null;
+  const days = daysBetween(today, member.expiryDate);
+  let when = days === 0 ? 'expires today' : days === 1 ? 'expires tomorrow' : `expires in ${days} days`;
+  if (days < 0) when = 'has expired'; // *stars* make the words bold in WhatsApp
+  const message = [
+    `Hi ${member.name},`,
+    '',
+    `Your membership at ${gymName} *${when}* (${formatDate(member.expiryDate)}). ⏰`,
+    '',
+    days < 0
+      ? 'Renew today to get your access back and stay on track with your fitness goals.'
+      : 'Renew today to keep your access active and stay on track with your fitness goals.',
+    '',
+    'Reply here if you have any questions. 🙌',
+    '',
+    `Regards ${gymName}`,
+  ].join('\n');
+  return `${link}?text=${encodeURIComponent(message)}`;
+}
+
 /* ---------------------------------------------------------------- Body details (BMI) */
 
 export const WEIGHT_RANGE = { min: 20, max: 300 }; // kg
