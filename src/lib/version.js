@@ -10,10 +10,21 @@
 //   MINOR  new features            1.0.1 -> 1.1.0
 //   MAJOR  big or breaking change  1.1.0 -> 2.0.0
 
-export const VERSION = '1.1.3';
+export const VERSION = '2.1.3';
 
 // Newest first. Shown when someone clicks the version number in the profile menu.
 export const RELEASES = [
+  {
+    version: '2.1.3',
+    date: '2026-12-15',
+    title: 'Gym Manager for Android phones, and a fix for repeated rows in Monthly records',
+    notes: [
+      'New: Gym Manager is now an app for Android phones. Open the account menu and choose “Get mobile app” to download it, then sign in with the same username and password. Your members and monthly records are the same as on the website.',
+      'On the phone you can see your gym’s overview, search and filter members, add and update them, send WhatsApp and email reminders, record weight and height, and look through Monthly records and each member’s history.',
+      'The iPhone app is not available yet.',
+      'Fixed: if a member showed up twice in a month of Monthly records, or a row had been left blank in your Google Sheet, an edit could land on the wrong line. Each member now shows once, and edits go to their own row.',
+    ],
+  },
   {
     version: '1.1.3',
     date: '2026-12-12',

@@ -229,6 +229,32 @@ test('if the monthly record fails, the member change is still saved and a warnin
   assert.match(result.warning, /monthly record could not be updated/);
 });
 
+test('a blank line in a month tab: an edit still lands on that member\'s own row', async () => {
+  const first = member(1);
+  const second = member(2);
+  const { store, state } = google([first, second]);
+  await store.ensureMonths(await store.list());
+  state.month('Nov-2026').splice(1, 0, []); // a row cleared or inserted by hand
+
+  await store.update({ ...second, name: 'Corrected Name' });
+  const tab = state.month('Nov-2026');
+  assert.deepEqual(tab.map((r) => r[1]), ['Name', undefined, 'Member 1', 'Corrected Name']);
+});
+
+test('a member listed twice in a month tab is shown and updated once, using the lower row', async () => {
+  const m = member(1);
+  const older = ['GYM-000001', 'Member 1', m.phone, '', 'Quarterly', '2026-10-21', '2027-02-21', 0, 'New', '', 'Active'];
+  const newer = ['GYM-000001', 'Member 1', m.phone, 'Basic Gym', 'Monthly', '2026-11-03', '2026-12-03', 500, 'Renewed', '', 'Active'];
+  const namesake = ['GYM-000001', 'Someone Else', '919876599999', 'Basic Gym', 'Monthly', '2026-11-03', '2026-12-03', 500, 'New', '', 'Active'];
+  const { store, state } = google([m], { months: { 'Nov-2026': [MONTH_HEADERS, older, namesake, newer] } });
+
+  const { months } = await store.history();
+  assert.deepEqual(months[0].rows.map((r) => [r.name, r.tag]), [['Member 1', 'Renewed'], ['Someone Else', 'New']]);
+
+  await store.update({ ...m, name: 'Corrected Name' });
+  assert.deepEqual(state.month('Nov-2026').map((r) => r[1]), ['Name', 'Member 1', 'Someone Else', 'Corrected Name']);
+});
+
 test('history lists month tabs newest first', async () => {
   const { store } = google([member(1)], {
     months: { 'Oct-2026': [MONTH_HEADERS], 'Dec-2026': [MONTH_HEADERS], 'Nov-2026': [MONTH_HEADERS] },

@@ -20,7 +20,7 @@ export default function HistoryTable({ rows, showMonth, emptyText = 'No records 
         <tbody>
           {rows.map((r) => (
             <tr
-              key={`${r.month}-${r.id}`}
+              key={`${r.month}-${r.id}-${r.phone}`}
               {...(onOpen && {
                 className: 'clickable',
                 tabIndex: 0,

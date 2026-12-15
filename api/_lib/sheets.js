@@ -14,7 +14,7 @@ import { HEADERS, SHEET_NAME, memberToRow, rowToMember } from '../../src/lib/bac
 import { nextMemberId, normalizePhone, validateMember } from '../../src/lib/members.js';
 import {
   MONTH_HEADERS, buildMonthRows, compareMonths, monthOf, monthTitle, monthsToCreate, parseMonthTitle,
-  rowAfterUpdate, rowForLeft, rowForNewMember, rowToValues, todayInIndia, valuesToRow,
+  rowAfterUpdate, rowForLeft, rowForNewMember, rowToValues, todayInIndia, uniqueRows, valuesToRow,
 } from '../../src/lib/monthly.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
@@ -191,7 +191,10 @@ export function createSheetStore(config, fetchImpl = fetch, { today = () => toda
     return (meta.sheets || []).map((s) => s.properties).filter(Boolean);
   }
 
-  /** Rows of one month tab (header skipped), or null when the tab doesn't exist. */
+  /**
+   * Rows of one month tab (header skipped), or null when the tab doesn't exist. A blank line
+   * stays in the list as null, so a row's position still matches its line in the sheet.
+   */
   async function readMonth(title) {
     let body;
     try {
@@ -204,8 +207,11 @@ export function createSheetStore(config, fetchImpl = fetch, { today = () => toda
     const start = String(raw[0]?.[0] ?? '').trim() === MONTH_HEADERS[0] ? 1 : 0;
     // A tab made before the weight and height columns existed has a shorter header row.
     const headerShort = start === 1 && raw[0].length < MONTH_HEADERS.length;
-    return { start, headerShort, rows: raw.slice(start).map(valuesToRow).filter(Boolean) };
+    return { start, headerShort, rows: raw.slice(start).map(valuesToRow) };
   }
+
+  /** The members listed in a month tab, without blank lines and repeats. */
+  const listed = (tab) => (tab ? uniqueRows(tab.rows.filter(Boolean)) : null);
 
   const currentMonth = () => monthOf(today());
 
@@ -228,7 +234,7 @@ export function createSheetStore(config, fetchImpl = fetch, { today = () => toda
       let prev = null;
       if (existing.length) {
         const newest = existing.reduce((a, b) => (compareMonths(a, b) >= 0 ? a : b));
-        prev = (await readMonth(monthTitle(newest)))?.rows ?? null;
+        prev = listed(await readMonth(monthTitle(newest)));
       }
       for (const month of toCreate) {
         const title = monthTitle(month);
@@ -239,7 +245,7 @@ export function createSheetStore(config, fetchImpl = fetch, { today = () => toda
           });
         } catch (err) {
           // Another request created it a moment ago: use theirs.
-          if (/already exists/i.test(err.message)) { prev = (await readMonth(title))?.rows ?? prev; continue; }
+          if (/already exists/i.test(err.message)) { prev = listed(await readMonth(title)) ?? prev; continue; }
           throw err;
         }
         const rows = buildMonthRows(month, members, prev);
@@ -274,7 +280,7 @@ export function createSheetStore(config, fetchImpl = fetch, { today = () => toda
     const updates = [];
     const appends = [];
     for (const { id, apply } of changes) {
-      const at = tab.rows.findIndex((r) => r.id === id);
+      const at = tab.rows.findLastIndex((r) => r?.id === id); // the lower row is the one shown
       const row = apply(at === -1 ? null : tab.rows[at]);
       if (!row) continue;
       if (at === -1) { appends.push(rowToValues(row)); tab.rows.push(row); continue; }
@@ -325,7 +331,7 @@ export function createSheetStore(config, fetchImpl = fetch, { today = () => toda
         months: tabs.map((t, i) => {
           const raw = body.valueRanges?.[i]?.values || [];
           const start = String(raw[0]?.[0] ?? '').trim() === MONTH_HEADERS[0] ? 1 : 0;
-          return { month: t.title, rows: raw.slice(start).map(valuesToRow).filter(Boolean) };
+          return { month: t.title, rows: uniqueRows(raw.slice(start).map(valuesToRow).filter(Boolean)) };
         }),
       };
     },

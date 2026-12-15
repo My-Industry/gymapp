@@ -117,6 +117,14 @@ export function valuesToRow(values) {
   };
 }
 
+/**
+ * One row per member: if a tab lists the same ID and phone twice, only the lower (later) row
+ * counts. The phone is compared too, so two people who were typed in with one ID both stay.
+ */
+export function uniqueRows(rows) {
+  return [...new Map(rows.map((r) => [`${r.id}|${r.phone}`, r])).values()];
+}
+
 function rowFromMember(m, bounds, tag, fee) {
   return {
     id: m.id,
