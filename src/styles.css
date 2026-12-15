@@ -657,3 +657,9 @@ button.home-tile:hover { border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .lift-loader *, .page-enter, .modal-backdrop, .modal { animation: none !important; }
 }
+
+/* "Get mobile app" window */
+.get-app { width: min(400px, 100%); gap: .75rem; }
+.get-app p, .get-app ol { margin: 0; }
+.get-app ol { padding-left: 1.2rem; }
+.get-app-link { text-align: center; text-decoration: none; border-radius: 8px; }

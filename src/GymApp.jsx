@@ -6,6 +6,7 @@ import LiftLoader from './components/LiftLoader.jsx';
 import Settings from './components/Settings.jsx';
 import ProfileMenu from './components/ProfileMenu.jsx';
 import ReleaseNotes from './components/ReleaseNotes.jsx';
+import GetAppDialog from './components/GetAppDialog.jsx';
 import UserIcon from './components/UserIcon.jsx';
 import { VERSION } from './lib/version.js';
 import { gymNameFor } from './lib/members.js';
@@ -33,6 +34,7 @@ const TABS = [
 export default function GymApp({ user, role, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [showNotes, setShowNotes] = useState(false); // the release notes window
+  const [showGetApp, setShowGetApp] = useState(false);
   const [connectOpen, setConnectOpen] = useState(false); // open Settings with the Google Sheet form already showing
   const [historySearch, setHistorySearch] = useState('');
   const topbarRef = useRef(null);
@@ -209,6 +211,9 @@ export default function GymApp({ user, role, onLogout }) {
             >
               About Us
             </button>
+            <button className="menu-item" onClick={() => { setMenuOpen(false); setShowGetApp(true); }}>
+              Get mobile app
+            </button>
             <div className="menu-foot">
               <button
                 className="link version-btn"
@@ -250,12 +255,14 @@ export default function GymApp({ user, role, onLogout }) {
             active={tab === 'settings'}
             onSettings={() => goTo('settings')}
             onAbout={() => goTo('about')}
+            onGetApp={() => setShowGetApp(true)}
             onShowVersion={() => setShowNotes(true)}
             onLogout={onLogout}
           />
         </div>
       </header>
       {showNotes && <ReleaseNotes onClose={() => setShowNotes(false)} />}
+      {showGetApp && <GetAppDialog onClose={() => setShowGetApp(false)} />}
 
       {showLoadProblem && load.status === 'error' && load.code === 'not-configured' && (
         isAdmin ? (

@@ -22,9 +22,19 @@ function InfoIcon() {
   );
 }
 
+function PhoneIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="6" y="2" width="12" height="20" rx="2.5" />
+      <path d="M11 18h2" />
+    </svg>
+  );
+}
+
 // Desktop: the person icon in the top bar opens a small card with who is signed in,
-// links to Settings and About us, the app version (opens the release notes) and Sign out.
-export default function ProfileMenu({ user, isAdmin, active, onSettings, onAbout, onShowVersion, onLogout }) {
+// links to Settings, About us and Get mobile app, the app version (opens the release notes) and Sign out.
+export default function ProfileMenu({ user, isAdmin, active, onSettings, onAbout, onGetApp, onShowVersion, onLogout }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -73,10 +83,13 @@ export default function ProfileMenu({ user, isAdmin, active, onSettings, onAbout
           <button className="profile-menu-item" role="menuitem" onClick={pick(onAbout)}>
             <InfoIcon /> About us
           </button>
+          <button className="profile-menu-item" role="menuitem" onClick={pick(onGetApp)}>
+            <PhoneIcon /> Get mobile app
+          </button>
 
           <div className="profile-menu-foot">
             <button className="link version-btn" onClick={pick(onShowVersion)} title="See release notes">
-              v{VERSION}
+              {VERSION}
             </button>
             <button className="secondary small" onClick={pick(onLogout)}>Sign out</button>
           </div>
