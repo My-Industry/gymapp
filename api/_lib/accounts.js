@@ -5,6 +5,7 @@
 //   Accounts tab         Username | Password Hash | Email | Role | Created At |
 //                        Service Account Email | Private Key (encrypted) | Sheet Link
 //   Password Resets tab  Username | Token Hash | Expires At | Created At | Used
+//   Devices tab          Serial | Username | Name | Registered At | Last Seen   (door machines, see adms.js)
 //   Super Admins tab     Username | Email | Password Hash | Created At | Invite Token Hash | Invite Expires At
 //                        (the application owner's console; see superadmin.js and scripts/create-superadmin.mjs)
 //
@@ -22,6 +23,8 @@ export const ACCOUNT_HEADERS = [
 ];
 export const RESET_HEADERS = ['Username', 'Token Hash', 'Expires At', 'Created At', 'Used'];
 export const SUPER_HEADERS = ['Username', 'Email', 'Password Hash', 'Created At', 'Invite Token Hash', 'Invite Expires At'];
+export const DEVICE_HEADERS = ['Serial', 'Username', 'Name', 'Registered At', 'Last Seen'];
+const DEVICES_TAB = 'Devices';
 const ACCOUNTS_TAB = 'Accounts';
 const SUPER_TAB = 'Super Admins';
 const RESETS_TAB = 'Password Resets';
@@ -298,7 +301,76 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
     superCache = null;
   }
 
+  // ---- door machines (see adms.js) ------------------------------------------
+  // One row per machine: its serial number, the gym (username) it belongs to, a label, and when it last called.
+
+  const toDevice = ({ values, row }) => ({
+    serial: clean(values[0]).toUpperCase(),
+    username: clean(values[1]).toLowerCase(),
+    name: clean(values[2]),
+    registeredAt: clean(values[3]),
+    lastSeen: clean(values[4]),
+    row,
+  });
+  const deviceValues = (d) => [d.serial, d.username, d.name || '', d.registeredAt || '', d.lastSeen || ''];
+
+  /** Every registered machine. Always reads the sheet. */
+  async function listDevices() {
+    return (await readRows(DEVICES_TAB, DEVICE_HEADERS)).map(toDevice).filter((d) => d.username);
+  }
+
+  let deviceCache = null; // { list, at }
+  async function devicesCached(maxAgeMs = CACHE_MS) {
+    if (deviceCache && now() - deviceCache.at < maxAgeMs) return deviceCache.list;
+    try {
+      const list = await listDevices();
+      deviceCache = { list, at: now() };
+      return list;
+    } catch (err) {
+      if (deviceCache) return deviceCache.list;
+      throw err;
+    }
+  }
+
+  /** The machine with this serial, or null. A machine polls every few seconds, so this is cached (a miss re-reads once). */
+  async function findDevice(serial) {
+    const sn = clean(serial).toUpperCase();
+    const find = (list) => list.find((d) => d.serial === sn) || null;
+    return find(await devicesCached()) || find(await devicesCached(REFRESH_MS));
+  }
+
+  /** Registers a machine to a gym. Throws SheetsError('conflict') when that serial already belongs to a gym. */
+  async function addDevice({ serial, username, name }) {
+    const sn = clean(serial).toUpperCase();
+    if ((await listDevices()).some((d) => d.serial === sn)) {
+      throw new SheetsError('conflict', 'That machine is already registered.', 409);
+    }
+    await appendRow(DEVICES_TAB, DEVICE_HEADERS, deviceValues({ serial: sn, username: clean(username).toLowerCase(), name: clean(name), registeredAt: new Date(now()).toISOString() }));
+    deviceCache = null;
+  }
+
+  /** Unregisters a machine of this gym (a gym can't remove another gym's machine). Returns whether one was removed. */
+  async function removeDevice(serial, username) {
+    const sn = clean(serial).toUpperCase();
+    const device = (await listDevices()).find((d) => d.serial === sn && d.username === clean(username).toLowerCase());
+    if (!device) return false;
+    await writeRow(DEVICES_TAB, DEVICE_HEADERS, device.row, DEVICE_HEADERS.map(() => ''));
+    deviceCache = null;
+    return true;
+  }
+
+  /** Notes that the machine just called. Written at most every few minutes, never on every poll. */
+  async function touchDevice(device, everyMs = 5 * 60_000) {
+    const last = Date.parse(device.lastSeen) || 0;
+    if (now() - last < everyMs) return;
+    const fresh = (await listDevices()).find((d) => d.serial === device.serial);
+    if (!fresh) return;
+    await writeRow(DEVICES_TAB, DEVICE_HEADERS, fresh.row, deviceValues({ ...fresh, lastSeen: new Date(now()).toISOString() }));
+    device.lastSeen = new Date(now()).toISOString(); // the cached object, so the next poll doesn't write again
+  }
+
   return {
+    listDevices, findDevice, addDevice, removeDevice, touchDevice,
     list, listCached, findByUsername, findByEmail, add, isEmpty, setPassword, setConnection,
     hasRecentReset, createReset, removeReset, findReset, markResetUsed,
     listSuperAdmins, findActiveSuperAdmin, addSuperAdmin, setSuperInvite, findSuperInvite, setSuperPassword,

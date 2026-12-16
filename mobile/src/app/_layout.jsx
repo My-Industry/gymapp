@@ -1,6 +1,9 @@
+import { useCallback, useState } from 'react';
+import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import AnimatedSplash from '@/components/AnimatedSplash';
 import { Loader } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/state/auth';
 import { headerOptions } from '@/navigation';
@@ -24,12 +27,25 @@ function Routes() {
   );
 }
 
+/** The animated logo covers the app until we know whether you are signed in. */
+function WithSplash() {
+  const { status } = useAuth();
+  const [splashDone, setSplashDone] = useState(false);
+  const finish = useCallback(() => setSplashDone(true), []);
+  return (
+    <View style={{ flex: 1 }}>
+      <StatusBar style={splashDone ? 'dark' : 'light'} />
+      <Routes />
+      {!splashDone && <AnimatedSplash ready={status !== 'loading'} onDone={finish} />}
+    </View>
+  );
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <StatusBar style="dark" />
-        <Routes />
+        <WithSplash />
       </AuthProvider>
     </SafeAreaProvider>
   );

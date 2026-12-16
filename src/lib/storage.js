@@ -43,6 +43,26 @@ export async function loadHistory() {
   return call('GET', undefined, '/api/history');
 }
 
+/** One day of door-machine entries: { date, entries, people }. `date` is YYYY-MM-DD, or omitted for today. */
+export async function loadAttendance(date) {
+  return call('GET', undefined, `/api/door?view=attendance${date ? `&date=${encodeURIComponent(date)}` : ''}`);
+}
+
+/** The door machines registered by this gym: { devices: [{ serial, name, registeredAt, lastSeen }] }. */
+export async function loadDevices() {
+  return call('GET', undefined, '/api/door?view=devices');
+}
+
+/** Registers a door machine by its serial number. Returns { devices }. */
+export async function addDevice(serial, name) {
+  return call('POST', { serial, name }, '/api/door');
+}
+
+/** Unregisters a door machine. Returns { devices }. */
+export async function removeDevice(serial) {
+  return call('DELETE', undefined, `/api/door?serial=${encodeURIComponent(serial)}`);
+}
+
 /** Saves new members. Returns { members: <whole list>, skipped: [...] }. */
 export async function addMembers(list) {
   return call('POST', { members: list });

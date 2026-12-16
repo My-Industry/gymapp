@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/iclock/:name", "destination": "/api/door?machine=:name" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

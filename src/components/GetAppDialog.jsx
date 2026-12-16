@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { ANDROID_APK_SIZE, ANDROID_APK_URL } from '../lib/mobileApp.js';
 
 // "Get mobile app", opened from the account menu: the Android download and how to install it.
-export default function GetAppDialog({ onClose }) {
+export default function GetAppDialog({ onClose, reason = '' }) {
   const closeRef = useRef(null);
 
   useEffect(() => {
@@ -19,6 +19,7 @@ export default function GetAppDialog({ onClose }) {
           <h2 id="get-app-title">Get mobile app</h2>
           <button ref={closeRef} className="secondary small" onClick={onClose}>Close</button>
         </div>
+        {reason && <div className="alert success" role="status">{reason}</div>}
         {ANDROID_APK_URL ? (
           <>
             <p className="muted small-text">For Android phones. Sign in with the same username and password.</p>
