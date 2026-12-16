@@ -90,3 +90,11 @@ export const sendReminder = (id) => call('/api/remind', 'POST', { id });
 export const getConnection = () => call('/api/connection');
 export const connectSheet = (details) => call('/api/connection', 'POST', details);
 export const disconnectSheet = () => call('/api/connection', 'DELETE');
+
+// ---- the door machine ---------------------------------------------------
+
+/** One day of entries: { date, entries, people }. No date = today. */
+export const loadAttendance = (date) => call(`/api/door?view=attendance${date ? `&date=${encodeURIComponent(date)}` : ''}`);
+export const loadDevices = () => call('/api/door?view=devices');
+export const addDevice = (serial, name) => call('/api/door', 'POST', { serial, name });
+export const removeDevice = (serial) => call(`/api/door?serial=${encodeURIComponent(serial)}`, 'DELETE');

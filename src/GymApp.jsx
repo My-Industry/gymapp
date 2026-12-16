@@ -35,6 +35,8 @@ export default function GymApp({ user, role, onLogout }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [showNotes, setShowNotes] = useState(false); // the release notes window
   const [showGetApp, setShowGetApp] = useState(false);
+  const [getAppReason, setGetAppReason] = useState('');
+  const openGetApp = (reason = '') => { setGetAppReason(reason); setShowGetApp(true); };
   const [connectOpen, setConnectOpen] = useState(false); // open Settings with the Google Sheet form already showing
   const [historySearch, setHistorySearch] = useState('');
   const topbarRef = useRef(null);
@@ -211,7 +213,7 @@ export default function GymApp({ user, role, onLogout }) {
             >
               About Us
             </button>
-            <button className="menu-item" onClick={() => { setMenuOpen(false); setShowGetApp(true); }}>
+            <button className="menu-item" onClick={() => { setMenuOpen(false); openGetApp(); }}>
               Get mobile app
             </button>
             <div className="menu-foot">
@@ -255,14 +257,14 @@ export default function GymApp({ user, role, onLogout }) {
             active={tab === 'settings'}
             onSettings={() => goTo('settings')}
             onAbout={() => goTo('about')}
-            onGetApp={() => setShowGetApp(true)}
+            onGetApp={() => openGetApp()}
             onShowVersion={() => setShowNotes(true)}
             onLogout={onLogout}
           />
         </div>
       </header>
       {showNotes && <ReleaseNotes onClose={() => setShowNotes(false)} />}
-      {showGetApp && <GetAppDialog onClose={() => setShowGetApp(false)} />}
+      {showGetApp && <GetAppDialog reason={getAppReason} onClose={() => setShowGetApp(false)} />}
 
       {showLoadProblem && load.status === 'error' && load.code === 'not-configured' && (
         isAdmin ? (
@@ -365,7 +367,7 @@ export default function GymApp({ user, role, onLogout }) {
           />
         )}
         {tab === 'campaigns' && <CampaignsPage />}
-        {tab === 'attendance' && <AttendancePage />}
+        {tab === 'attendance' && <AttendancePage isAdmin={isAdmin} onUnauthorized={onLogout} onGetApp={openGetApp} />}
         {tab === 'about' && <AboutPage onShowVersion={() => setShowNotes(true)} />}
         </div>
       </main>

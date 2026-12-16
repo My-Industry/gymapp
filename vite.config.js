@@ -17,10 +17,14 @@ function apiDevServer() {
       process.env.AUTH_ENV_FILE = path.resolve(process.cwd(), '.env.local');
 
       server.middlewares.use(async (req, res, next) => {
+        // The door machine calls /iclock/<name>?SN=...; on Vercel a rewrite sends it to /api/door.
+        const machine = /^\/iclock\/([a-z]+)(?:\?(.*))?$/.exec(req.url || '');
+        if (machine) req.url = `/api/door?machine=${machine[1]}${machine[2] ? `&${machine[2]}` : ''}`;
         if (!(req.url || '').startsWith('/api/')) return next();
 
         // Same helpers Vercel adds to the response.
         res.status = (code) => { res.statusCode = code; return res; };
+        res.send = (body) => res.end(body);
         res.json = (data) => {
           res.setHeader('Content-Type', 'application/json');
           res.end(JSON.stringify(data));
@@ -34,6 +38,7 @@ function apiDevServer() {
           const chunks = [];
           for await (const chunk of req) chunks.push(chunk);
           const raw = Buffer.concat(chunks).toString();
+          req.rawBody = raw; // the door machine sends plain text, not JSON
           try { req.body = raw ? JSON.parse(raw) : {}; } catch { req.body = {}; }
 
           const mod = await server.ssrLoadModule(`/api/${match[1]}.js`);

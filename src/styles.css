@@ -663,3 +663,20 @@ button.home-tile:hover { border-color: var(--accent); }
 .get-app p, .get-app ol { margin: 0; }
 .get-app ol { padding-left: 1.2rem; }
 .get-app-link { text-align: center; text-decoration: none; border-radius: 8px; }
+
+/* Attendance page: today's entries and the door machine. */
+.door-list { list-style: none; margin: 0 0 .75rem; padding: 0; display: grid; gap: .4rem; }
+.door-list li {
+  display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+  padding: .6rem .8rem; background: #f9fafb; border: 1px solid var(--border); border-radius: 10px;
+}
+.door-who { display: grid; gap: .1rem; min-width: 0; }
+.door-time { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.door-form { display: grid; gap: .6rem; max-width: 420px; margin-top: .5rem; }
+.door-sub { margin: 1.1rem 0 .4rem; font-size: 1rem; }
+.door-steps { margin: 0 0 .75rem; padding-left: 1.2rem; display: grid; gap: .35rem; font-size: .9rem; line-height: 1.5; }
+.door-settings { display: grid; grid-template-columns: max-content 1fr; gap: .25rem 1rem; margin: 0; font-size: .9rem; }
+.door-settings dt { color: var(--muted); }
+.door-settings dd { margin: 0; }
+.card-title input[type="date"] { width: auto; }
+.door-empty { margin-bottom: .75rem; }

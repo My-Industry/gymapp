@@ -11,6 +11,9 @@
 
 import { createSign } from 'node:crypto';
 import { HEADERS, SHEET_NAME, memberToRow, rowToMember } from '../../src/lib/backup/rows.js';
+import {
+  ATTENDANCE_HEADERS, attendanceTitle, checkinKey, checkinToRow, findMemberByPin, howVerified, rowToCheckin,
+} from '../../src/lib/checkins.js';
 import { nextMemberId, normalizePhone, validateMember } from '../../src/lib/members.js';
 import {
   MONTH_HEADERS, buildMonthRows, compareMonths, monthOf, monthTitle, monthsToCreate, parseMonthTitle,
@@ -313,8 +316,81 @@ export function createSheetStore(config, fetchImpl = fetch, { today = () => toda
     }
   }
 
+  // ---- door machine entries ---------------------------------------------------
+  // One tab per month ("Attendance Dec-2026"), one line per scan. Kept apart from the Monthly records.
+
+  const attendanceRange = (title, cells = `A:${String.fromCharCode(64 + ATTENDANCE_HEADERS.length)}`) => `'${title}'!${cells}`;
+
+  async function readAttendance(title) {
+    try {
+      const body = await call(`/values/${encodeURIComponent(attendanceRange(title))}?valueRenderOption=FORMATTED_VALUE`);
+      const raw = body.values || [];
+      const start = String(raw[0]?.[0] ?? '').trim() === ATTENDANCE_HEADERS[0] ? 1 : 0;
+      return { hasHeader: start === 1, entries: raw.slice(start).map(rowToCheckin).filter(Boolean) };
+    } catch (err) {
+      if (err.code === 'failed' && /parse range/i.test(err.message)) return null; // no tab for that month yet
+      throw err;
+    }
+  }
+
+  async function ensureAttendanceTab(title) {
+    try {
+      await call(':batchUpdate', {
+        method: 'POST',
+        body: JSON.stringify({ requests: [{ addSheet: { properties: { title } } }] }),
+      });
+    } catch (err) {
+      if (!/already exists/i.test(err.message)) throw err; // another request made it a moment ago
+    }
+  }
+
   return {
     ensureMonths,
+
+    /**
+     * Saves entries from the door machine: [{ pin, date, time, verify }], already read from its upload.
+     * Entries already saved (the machine resends when it didn't hear our answer) are skipped.
+     * An entry whose User ID matches no member is still saved, shown as unknown. Returns how many were new.
+     */
+    async addAttendance(entries, { machine = '' } = {}) {
+      if (!entries.length) return { added: 0 };
+      const members = parseMembers(await readRows());
+      const byMonth = new Map();
+      for (const e of entries) {
+        const title = attendanceTitle(e.date);
+        byMonth.set(title, [...(byMonth.get(title) || []), e]);
+      }
+      let added = 0;
+      for (const [title, list] of byMonth) {
+        let tab = await readAttendance(title);
+        if (!tab) { await ensureAttendanceTab(title); tab = await readAttendance(title) || { hasHeader: false, entries: [] }; }
+        const seen = new Set(tab.entries.map(checkinKey));
+        const rows = [];
+        for (const e of list) {
+          const member = findMemberByPin(members, e.pin);
+          const checkin = {
+            date: e.date, time: e.time, pin: e.pin, machine, how: howVerified(e.verify),
+            memberId: member?.id || '', name: member?.name || '',
+          };
+          if (seen.has(checkinKey(checkin))) continue;
+          seen.add(checkinKey(checkin));
+          rows.push(checkinToRow(checkin));
+        }
+        if (!rows.length) continue;
+        await call(`/values/${encodeURIComponent(attendanceRange(title))}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+          method: 'POST',
+          body: JSON.stringify({ values: tab.hasHeader ? rows : [ATTENDANCE_HEADERS, ...rows] }),
+        });
+        added += rows.length;
+      }
+      return { added };
+    },
+
+    /** Entries of one day (YYYY-MM-DD), oldest first. */
+    async attendanceOn(date) {
+      const tab = await readAttendance(attendanceTitle(date));
+      return (tab?.entries || []).filter((e) => e.date === date).sort((a, b) => a.time.localeCompare(b.time));
+    },
 
     /** All month tabs (newest first, up to 2 years) with their rows. */
     async history() {

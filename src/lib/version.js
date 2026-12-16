@@ -10,10 +10,21 @@
 //   MINOR  new features            1.0.1 -> 1.1.0
 //   MAJOR  big or breaking change  1.1.0 -> 2.0.0
 
-export const VERSION = '2.1.3';
+export const VERSION = '2.2.0';
 
 // Newest first. Shown when someone clicks the version number in the profile menu.
 export const RELEASES = [
+  {
+    version: '2.2.0',
+    date: '2026-12-16',
+    title: 'Door machine entries on the Attendance page, and a new look for the mobile app',
+    notes: [
+      'New (beta): the Attendance page shows who came in through your door machine each day, with the time of the first and last scan. It works with ZKTeco and eSSL fingerprint and face machines such as the MB160.',
+      'To connect a machine, open Attendance (in the mobile app or on the website), type the serial number printed on the machine, and enter the server address shown there into the machine’s Cloud Server setting. Give each member on the machine a User ID equal to the number in their member ID (GYM-007 is User ID 7).',
+      'You can also add or remove the machine on the website from a computer or an iPhone. On an Android phone’s browser, the Attendance page sends you to “Get mobile app” instead, because the app does this better.',
+      'New in the mobile app: a new Gym Manager logo and an animated opening screen. Download the latest app from “Get mobile app” in the account menu to get them.',
+    ],
+  },
   {
     version: '2.1.3',
     date: '2026-12-15',
