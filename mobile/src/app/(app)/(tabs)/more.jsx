@@ -8,15 +8,17 @@ import { colors } from '@/theme';
 
 const LINKS = [
   { href: '/settings', label: 'Settings', icon: 'settings-outline' },
-  { href: '/attendance', label: 'Attendance', icon: 'finger-print-outline', tag: 'Beta' },
-  { href: '/campaigns', label: 'Campaigns', icon: 'trophy-outline', tag: 'Soon' },
+  { href: '/staff', label: 'Staff', icon: 'people-circle-outline', fullOnly: true },
+  { href: '/notices', label: 'Notices', icon: 'megaphone-outline', fullOnly: true },
+  { href: '/attendance', label: 'Attendance', icon: 'finger-print-outline', tag: 'Beta', fullOnly: true },
+  { href: '/campaigns', label: 'Campaigns', icon: 'trophy-outline', tag: 'Soon', fullOnly: true },
   { href: '/about', label: 'About us', icon: 'information-circle-outline' },
   { href: '/releases', label: 'Release notes', icon: 'sparkles-outline' },
   { href: '/terms', label: 'Terms and Conditions', icon: 'document-text-outline' },
 ];
 
 export default function More() {
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, title, access, signOut } = useAuth();
 
   const confirmSignOut = () => Alert.alert('Sign out?', `You are signed in as ${user}.`, [
     { text: 'Cancel', style: 'cancel' },
@@ -30,13 +32,13 @@ export default function More() {
           <Ionicons name="person-circle-outline" size={44} color={colors.accent} />
           <View>
             <Text style={own.user}>{user}</Text>
-            <Hint>{isAdmin ? 'Admin' : 'Staff'}</Hint>
+            <Hint>{title}</Hint>
           </View>
         </View>
       </Card>
 
       <Card style={own.menu}>
-        {LINKS.map((l) => (
+        {LINKS.filter((l) => !l.fullOnly || access === 'full').map((l) => (
           <Pressable
             key={l.href}
             onPress={() => router.push(l.href)}

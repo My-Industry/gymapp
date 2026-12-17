@@ -115,3 +115,39 @@ export async function connectSheet({ serviceEmail, privateKey, sheetLink }) {
 export async function disconnectSheet() {
   return call('DELETE', undefined, '/api/connection');
 }
+
+// ---- the gym's staff (Profile menu -> Staff), kept in the manager's own sheet ----------------
+
+/** { gym, staff: [{ username, name, phone, email, role, roleLabel, status: 'invited' | 'active', login, createdAt }] }. */
+export async function listStaff() {
+  return call('GET', undefined, '/api/connection?staff=1');
+}
+
+/** No password: the person gets an email with a link to create their own. */
+export async function addStaff({ name, phone, email, role }) {
+  return call('POST', { name, phone, email, role }, '/api/connection?staff=1');
+}
+
+/** `change` is { role? , resend? }: a new role, and/or a fresh "create your password" email. */
+export async function updateStaff(username, change) {
+  return call('PUT', { username, ...change }, '/api/connection?staff=1');
+}
+
+export async function removeStaff(username) {
+  return call('DELETE', undefined, `/api/connection?staff=1&username=${encodeURIComponent(username)}`);
+}
+
+// ---- notices from management (everyone reads them; owner and managers post) --------------
+
+/** { notices: [{ id, title, message, by, createdAt }] }, newest first. */
+export async function listNotices() {
+  return call('GET', undefined, '/api/connection?notices=1');
+}
+
+export async function addNotice({ title, message }) {
+  return call('POST', { title, message }, '/api/connection?notices=1');
+}
+
+export async function removeNotice(id) {
+  return call('DELETE', undefined, `/api/connection?notices=1&id=${encodeURIComponent(id)}`);
+}

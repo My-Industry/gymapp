@@ -1,7 +1,7 @@
 // Sends email through Gmail SMTP with an App Password (MAIL_USER, MAIL_APP_PASSWORD, MAIL_FROM).
 // Files/folders starting with "_" inside /api are NOT exposed as endpoints.
 import nodemailer from 'nodemailer';
-import { gymNameFor, reminderEmail, welcomeEmail } from './emailTemplates.js';
+import { gymNameFor, reminderEmail, staffInviteEmail, welcomeEmail } from './emailTemplates.js';
 
 let testTransport = null; // tests only: stands in for Gmail
 export function setMailTransportForTests(transport) { testTransport = transport; }
@@ -89,4 +89,12 @@ export async function sendReminderEmail({ username, member, daysLeft }) {
   const gymName = gymNameFor(username);
   const { subject, text, html } = reminderEmail({ gymName, member, daysLeft });
   return sendMail({ to: member.email, subject, text, html, fromName: gymName });
+}
+
+/** "Create your password" card for a new staff member, signed with the gym's name. The link is never logged. */
+export async function sendStaffInviteEmail({ to, name, role, gym, username, link, hours }) {
+  if (!to || !link) return { sent: false };
+  const gymName = gymNameFor(gym);
+  const { subject, text, html } = staffInviteEmail({ gymName, name, role, username, link, hours });
+  return sendMail({ to, subject, text, html, fromName: gymName });
 }

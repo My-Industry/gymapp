@@ -17,21 +17,36 @@ import AboutPage from './components/AboutPage.jsx';
 import CampaignsPage from './components/CampaignsPage.jsx';
 import AttendancePage from './components/AttendancePage.jsx';
 import SheetGuidePage from './components/SheetGuidePage.jsx';
+import StaffManager from './components/StaffManager.jsx';
+import NoticesPage from './components/NoticesPage.jsx';
+import { accessOf, titleOf } from './lib/roles.js';
 import useBackup from './lib/useBackup.js';
 import {
   loadMembers, addMembers, updateMember, deleteMember, loadLegacyMembers, clearLegacyMembers,
 } from './lib/storage.js';
 
-const TABS = [
+const ALL_TABS = [
   { key: 'home', label: 'Home', menuLabel: 'Home' },
   { key: 'members', label: 'Members', menuLabel: 'Members' },
   { key: 'add', label: 'Add member', menuLabel: 'Add Member' },
   { key: 'history', label: 'Monthly records', menuLabel: 'Monthly Records' },
   { key: 'attendance', label: 'Attendance', menuLabel: 'Attendance', tag: 'Beta' },
   { key: 'campaigns', label: 'Campaigns', menuLabel: 'Campaigns', tag: 'Soon' },
+  { key: 'notices', label: 'Notices', menuLabel: 'Notices' },
 ];
 
-export default function GymApp({ user, role, onLogout }) {
+// Which tabs each kind of person gets (the server enforces the same rules).
+const TABS_FOR = {
+  full: ALL_TABS,
+  trainer: [{ key: 'members', label: 'Members', menuLabel: 'Members' }],
+  housekeeping: [{ key: 'notices', label: 'Notices', menuLabel: 'Notices' }],
+};
+
+export default function GymApp({ session, onLogout }) {
+  const { user, role } = session;
+  const access = accessOf(session); // 'full' | 'trainer' | 'housekeeping'
+  const TABS = TABS_FOR[access];
+  const gymName = gymNameFor(session.gym || user);
   const [menuOpen, setMenuOpen] = useState(false);
   const [showNotes, setShowNotes] = useState(false); // the release notes window
   const [showGetApp, setShowGetApp] = useState(false);
@@ -41,17 +56,18 @@ export default function GymApp({ user, role, onLogout }) {
   const [historySearch, setHistorySearch] = useState('');
   const topbarRef = useRef(null);
   const [members, setMembers] = useState([]);
-  const [load, setLoad] = useState({ status: 'loading', error: '' }); // 'loading' | 'ready' | 'error'
+  // House Keeping never loads members, so there is nothing to wait for.
+  const [load, setLoad] = useState({ status: access === 'housekeeping' ? 'ready' : 'loading', error: '' }); // 'loading' | 'ready' | 'error'
   const [actionError, setActionError] = useState('');
   const [legacy, setLegacy] = useState([]); // members found only in this browser (old version)
   const [migrating, setMigrating] = useState(false);
-  const [tab, setTab] = useState('home');
+  const [tab, setTab] = useState(TABS[0].key);
   const [memberStatusFilter, setMemberStatusFilter] = useState('all'); // set by Home's tiles
   const backup = useBackup(members);
   const isAdmin = role === 'admin';
   const ready = load.status === 'ready';
   // The load problem banner belongs to the member pages, not to Profile or Connect.
-  const showLoadProblem = !['settings', 'about', 'guide', 'campaigns', 'attendance'].includes(tab);
+  const showLoadProblem = access !== 'housekeeping' && !['settings', 'about', 'guide', 'campaigns', 'attendance', 'notices', 'staff'].includes(tab);
 
   // Changes to the sheet run one at a time so their answers can't arrive out of order.
   const queue = useRef(Promise.resolve());
@@ -65,6 +81,7 @@ export default function GymApp({ user, role, onLogout }) {
   logoutRef.current = onLogout;
 
   const refresh = useCallback(() => {
+    if (access === 'housekeeping') return;
     setLoad({ status: 'loading', error: '' });
     loadMembers()
       .then(({ members: list, warning }) => {
@@ -78,7 +95,7 @@ export default function GymApp({ user, role, onLogout }) {
         if (err.unauthorized) { logoutRef.current(); return; }
         setLoad({ status: 'error', error: err.message, code: err.code });
       });
-  }, []);
+  }, [access]);
 
   useEffect(refresh, [refresh]);
 
@@ -194,7 +211,7 @@ export default function GymApp({ user, role, onLogout }) {
               <span className="avatar"><UserIcon /></span>
               <span className="profile-name">
                 <b>{user}</b>
-                <small>{isAdmin ? 'Admin' : 'Staff'} · Settings</small>
+                <small>{titleOf(session)} · Settings</small>
               </span>
             </button>
             {TABS.map((t) => (
@@ -207,6 +224,11 @@ export default function GymApp({ user, role, onLogout }) {
                 {t.tag && <span className={`soon-badge tab-soon ${t.tag === 'Beta' ? 'beta-badge' : ''}`}>{t.tag}</span>}
               </button>
             ))}
+            {access === 'full' && (
+              <button className={tab === 'staff' ? 'menu-item active' : 'menu-item'} onClick={() => goTo('staff')}>
+                Staff
+              </button>
+            )}
             <button
               className={tab === 'about' ? 'menu-item active' : 'menu-item'}
               onClick={() => goTo('about')}
@@ -224,7 +246,7 @@ export default function GymApp({ user, role, onLogout }) {
               >
                 {VERSION}
               </button>
-              <BackupChip backup={backup} />
+              {access === 'full' && <BackupChip backup={backup} />}
               <button className="secondary small" onClick={onLogout}>Sign out</button>
             </div>
           </div>
@@ -234,7 +256,7 @@ export default function GymApp({ user, role, onLogout }) {
           <span className="logo" aria-hidden>🏋️</span>
           <div>
             <h1>Gym Manager</h1>
-            <p>{ready ? `${members.length} member${members.length === 1 ? '' : 's'}` : 'Google Sheet'}</p>
+            <p>{access === 'housekeeping' ? gymName : ready ? `${members.length} member${members.length === 1 ? '' : 's'}` : 'Google Sheet'}</p>
           </div>
         </div>
         <nav className="tabs desktop-only">
@@ -250,12 +272,14 @@ export default function GymApp({ user, role, onLogout }) {
           ))}
         </nav>
         <div className="userbox desktop-only">
-          <BackupChip backup={backup} />
+          {access === 'full' && <BackupChip backup={backup} />}
           <ProfileMenu
             user={user}
-            isAdmin={isAdmin}
-            active={tab === 'settings'}
+            title={titleOf(session)}
+            canManageStaff={access === 'full'}
+            active={tab === 'settings' || tab === 'staff'}
             onSettings={() => goTo('settings')}
+            onStaff={() => goTo('staff')}
             onAbout={() => goTo('about')}
             onGetApp={() => openGetApp()}
             onShowVersion={() => setShowNotes(true)}
@@ -317,7 +341,8 @@ export default function GymApp({ user, role, onLogout }) {
           <MemberList
             key={memberStatusFilter}
             initialStatus={memberStatusFilter}
-            gymName={gymNameFor(user)}
+            gymName={gymName}
+            readOnly={access !== 'full'}
             members={members}
             onDelete={removeMember}
             onUpdate={editMember}
@@ -343,13 +368,14 @@ export default function GymApp({ user, role, onLogout }) {
               onUpdate={editMember}
               onDelete={removeMember}
               onShowHistory={showHistoryFor}
-              gymName={gymNameFor(user)}
+              gymName={gymName}
             />
           )
         )}
         {tab === 'settings' && (
           <Settings
             user={user}
+            title={titleOf(session)}
             isAdmin={isAdmin}
             backup={backup}
             memberCount={members.length}
@@ -366,6 +392,8 @@ export default function GymApp({ user, role, onLogout }) {
             canConnect={isAdmin}
           />
         )}
+        {tab === 'staff' && access === 'full' && <StaffManager onUnauthorized={onLogout} />}
+        {tab === 'notices' && <NoticesPage canPost={access === 'full'} onUnauthorized={onLogout} />}
         {tab === 'campaigns' && <CampaignsPage />}
         {tab === 'attendance' && <AttendancePage isAdmin={isAdmin} onUnauthorized={onLogout} onGetApp={openGetApp} />}
         {tab === 'about' && <AboutPage onShowVersion={() => setShowNotes(true)} />}

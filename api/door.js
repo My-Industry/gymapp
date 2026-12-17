@@ -17,7 +17,8 @@ import { getAccountStore } from './_lib/accounts.js';
 import { handshakeText, parseAttlog } from './_lib/adms.js';
 import { SheetsError } from './_lib/sheets.js';
 import { getSession } from './_lib/users.js';
-import { storeFor } from './_lib/userStore.js';
+import { gymOf, storeFor } from './_lib/userStore.js';
+import { hasFullAccess } from './_lib/staff.js';
 import { normalizeSerial, peopleOn } from '../src/lib/checkins.js';
 import { isValidISODate } from '../src/lib/members.js';
 import { todayInIndia } from '../src/lib/monthly.js';
@@ -102,6 +103,7 @@ const deviceView = (d) => ({ serial: d.serial, name: d.name, registeredAt: d.reg
 async function fromApp(req, res) {
   const session = await getSession(req);
   if (!session) return sendJson(res, 401, { error: 'Please sign in again.' });
+  if (!hasFullAccess(session)) return sendJson(res, 403, { error: "Your role doesn't allow this." });
   const query = queryOf(req);
 
   try {
@@ -114,7 +116,7 @@ async function fromApp(req, res) {
 
     const accounts = getAccountStore();
     if (!accounts) return sendJson(res, 503, { error: 'The accounts sheet is not set up on the server yet (GOOGLE_SHEET_ID_server).' });
-    const mine = async () => (await accounts.listDevices()).filter((d) => d.username === session.user);
+    const mine = async () => (await accounts.listDevices()).filter((d) => d.username === gymOf(session));
 
     if (req.method === 'GET' && query.get('view') === 'devices') {
       return sendJson(res, 200, { devices: (await mine()).map(deviceView) });

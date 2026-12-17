@@ -60,13 +60,31 @@ the same service account (Editor). Then:
 
 - **Create an account** on the login page saves **username, password hash and email** in that
   sheet's `Accounts` tab (created for you). It works straight away, locally and on Vercel. Only the
-  hash is stored, never the password. Everyone who signs up is an admin. To make someone staff for now, change the **Role** cell of their row to `staff` (an "Add staff" section is planned).
+  hash is stored, never the password. Everyone who signs up is an admin. Staff are added by the manager from Profile (see below).
 - **Forgot password?** asks for the account's email and creates a one-time link (valid 1 hour,
   stored hashed in a `Password Resets` tab). Sending the email isn't built yet: the one place to add
   it (nodemailer) is `api/_lib/mailer.js`. Until then, `npm run dev` prints the link in the terminal.
   Set `APP_URL` (your site's address, e.g. `https://gym.example.com`) so deployed links point to it.
 - `AUTH_SECRET` is still needed (it signs the login cookie). `AUTH_USERS` still works too, and wins
   if the same username is in both places.
+- **Staff:** the owner (or a Manager) opens the **profile menu → Staff → Add staff** (web, and **More → Staff** in the
+  mobile app) and enters a person's **name, phone, email and role**. No password is typed: the server picks a username
+  (`ravi.kumar`) and emails them a card, "*<gym>* wants to register you as a *<role>* here", with a button that opens
+  `/?invite=<token>&gym=<gym>` where they create their own password (one use, valid 72 hours; **Resend** sends a fresh one,
+  which also works as a password reset). If the email can't be sent, nobody is added. Staff are saved in a **`Staff`**
+  tab of the **manager's own Google Sheet** (the connected one, or the default sheet when none is connected), never in the
+  server sheet; only the password hash and the link's hash are stored. They sign in with **`username@gymname`**
+  (e.g. `ravi.kumar@irongym`): the part after `@` tells the server whose sheet to check. Removing someone (or deleting
+  their row) signs them out within about 30 seconds. Needs the `MAIL_*` settings and `APP_URL`.
+  Roles (enforced on the server, see `api/_lib/staff.js`):
+  | Role | Can do |
+  |---|---|
+  | **Manager** | Everything the owner can: members, records, attendance, notices, Settings, staff |
+  | **Trainer** | See members' details only (read-only) |
+  | **House Keeping** | Only read the **Notices** posted by management |
+  Managers post notices (**Notices** tab), saved in a **`Notices`** tab of the same sheet. A Manager can't remove or demote themselves.
+  The endpoints live in `/api/connection?staff=1` and `?notices=1` (`api/_lib/staffApi.js`) because Vercel's free plan
+  allows only 12 functions.
 - Anyone who can open the sign-up page can create an account, and all accounts currently see the
   same members. Each gym getting its own data is the next step before offering this to other gyms.
 

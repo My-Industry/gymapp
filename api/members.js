@@ -9,10 +9,16 @@ import { readBody, sendJson } from './_lib/auth.js';
 import { getSession } from './_lib/users.js';
 import { SheetsError, cleanIncoming, cleanUpdate } from './_lib/sheets.js';
 import { storeFor } from './_lib/userStore.js';
+import { canReadMembers, hasFullAccess } from './_lib/staff.js';
 
 export default async function handler(req, res) {
   const session = await getSession(req);
   if (!session) return sendJson(res, 401, { error: 'Please sign in again.' });
+
+  // A Trainer may look at members but not change them; House Keeping sees no members at all.
+  if (!(req.method === 'GET' ? canReadMembers(session) : hasFullAccess(session))) {
+    return sendJson(res, 403, { error: "Your role doesn't allow this." });
+  }
 
   try {
     const store = await storeFor(session);

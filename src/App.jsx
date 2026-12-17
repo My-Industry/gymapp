@@ -6,8 +6,10 @@ import ForgotPassword from './components/ForgotPassword.jsx';
 import ResetPassword from './components/ResetPassword.jsx';
 import { fetchSession, logout } from './lib/auth.js';
 
-// The emailed reset link opens the app at /?reset=<token>.
-const tokenFromUrl = () => new URLSearchParams(window.location.search).get('reset') || '';
+// The emailed reset link opens the app at /?reset=<token>. A staff invitation opens /?invite=<token>&gym=<gym>.
+const paramsFromUrl = () => new URLSearchParams(window.location.search);
+const tokenFromUrl = () => paramsFromUrl().get('reset') || paramsFromUrl().get('invite') || '';
+const inviteGymFromUrl = () => (paramsFromUrl().get('invite') ? paramsFromUrl().get('gym') || '' : '');
 const clearTokenFromUrl = () => window.history.replaceState(null, '', window.location.pathname);
 
 export default function App() {
@@ -16,6 +18,7 @@ export default function App() {
   const [screen, setScreen] = useState('login'); // 'login' | 'signup' | 'forgot'
   const [newUser, setNewUser] = useState(''); // username just created, prefilled on login
   const [resetToken, setResetToken] = useState(tokenFromUrl);
+  const [inviteGym, setInviteGym] = useState(inviteGymFromUrl); // set when the link is a staff invitation
   const [loginNote, setLoginNote] = useState(''); // e.g. "Password changed"
 
   useEffect(() => {
@@ -40,6 +43,7 @@ export default function App() {
   const leaveReset = () => {
     clearTokenFromUrl();
     setResetToken('');
+    setInviteGym('');
     setScreen('login');
   };
 
@@ -50,8 +54,13 @@ export default function App() {
     return (
       <ResetPassword
         token={resetToken}
+        gym={inviteGym}
         onBack={leaveReset}
-        onDone={() => { setLoginNote('Your password was changed. Sign in with the new one.'); leaveReset(); }}
+        onDone={(login) => {
+          if (inviteGym) setNewUser(login || '');
+          setLoginNote(inviteGym ? 'Your password is ready. Sign in to get started.' : 'Your password was changed. Sign in with the new one.');
+          leaveReset();
+        }}
       />
     );
   }
@@ -78,5 +87,5 @@ export default function App() {
       />
     );
   }
-  return <GymApp user={auth.session.user} role={auth.session.role} onLogout={handleLogout} />;
+  return <GymApp session={auth.session} onLogout={handleLogout} />;
 }

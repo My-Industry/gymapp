@@ -94,12 +94,12 @@ function SheetConnection() {
 }
 
 export default function Settings() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, title } = useAuth();
 
   return (
     <Screen>
       <Card title="Profile">
-        <Facts rows={[['Username', user], ['Role', isAdmin ? 'Admin' : 'Staff']]} />
+        <Facts rows={[['Username', user], ['Role', title]]} />
       </Card>
       {isAdmin
         ? <SheetConnection />

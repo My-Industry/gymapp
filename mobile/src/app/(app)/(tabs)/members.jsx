@@ -14,7 +14,7 @@ import { NO_FILTERS, useMembers } from '@/state/members';
 import { colors } from '@/theme';
 
 export default function Members() {
-  const { user } = useAuth();
+  const { gymName } = useAuth();
   const { members, warning, refresh, refreshing, filters, setFilters } = useMembers();
   const [query, setQuery] = useState('');
   const [moreFilters, setMoreFilters] = useState(false);
@@ -109,7 +109,7 @@ export default function Members() {
           <Hint>{`${hidden} member${hidden === 1 ? '' : 's'} whose plan expired in an earlier month ${hidden === 1 ? 'is' : 'are'} not listed here. You can still find them under Records.`}</Hint>
         ) : null}
         renderItem={({ item: m }) => {
-          const reminder = m.status.key === 'expired' ? whatsappReminderLink(m, gymNameFor(user), today) : null;
+          const reminder = m.status.key === 'expired' ? whatsappReminderLink(m, gymName, today) : null;
           return (
             <Pressable
               style={({ pressed }) => [own.row, pressed && { opacity: 0.6 }]}

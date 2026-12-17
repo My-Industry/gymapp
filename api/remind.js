@@ -5,7 +5,8 @@
 import { readBody, sendJson } from './_lib/auth.js';
 import { getSession } from './_lib/users.js';
 import { SheetsError } from './_lib/sheets.js';
-import { storeFor } from './_lib/userStore.js';
+import { gymOf, storeFor } from './_lib/userStore.js';
+import { hasFullAccess } from './_lib/staff.js';
 import { mailConfigured, sendReminderEmail } from './_lib/mailer.js';
 import { todayInIndia } from '../src/lib/monthly.js';
 import { memberStatus, normalizeEmail } from '../src/lib/members.js';
@@ -16,6 +17,7 @@ const recent = new Map(); // "user|email" -> when it was sent (per server instan
 export default async function handler(req, res) {
   const session = await getSession(req);
   if (!session) return sendJson(res, 401, { error: 'Please sign in again.' });
+  if (!hasFullAccess(session)) return sendJson(res, 403, { error: "Your role doesn't allow this." });
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return sendJson(res, 405, { error: 'Method not allowed' });
@@ -41,14 +43,14 @@ export default async function handler(req, res) {
 
     const now = Date.now();
     for (const [k, at] of recent) if (now - at >= REPEAT_WAIT_MS) recent.delete(k);
-    const wanted = `${session.user}|${email}`;
+    const wanted = `${gymOf(session)}|${email}`;
     if (recent.has(wanted)) {
       return sendJson(res, 429, { error: 'A reminder was just sent. Wait a minute before sending another.' });
     }
     key = wanted;
     recent.set(key, now);
 
-    await sendReminderEmail({ username: session.user, member: { ...member, email }, daysLeft: status.daysLeft });
+    await sendReminderEmail({ username: gymOf(session), member: { ...member, email }, daysLeft: status.daysLeft });
     return sendJson(res, 200, { sent: true });
   } catch (err) {
     if (key) recent.delete(key); // nothing arrived, so trying again must really send

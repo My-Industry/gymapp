@@ -15,10 +15,10 @@ import { colors } from '@/theme';
 
 /** For a plan that has expired or ends within 7 days: WhatsApp or email. */
 function Reminder({ member, expired }) {
-  const { user } = useAuth();
+  const { gymName } = useAuth();
   const { remind } = useMembers();
   const [email, setEmail] = useState({ status: 'idle', error: '' }); // 'idle' | 'sending' | 'sent' | 'error'
-  const link = whatsappReminderLink(member, gymNameFor(user), todayISO());
+  const link = whatsappReminderLink(member, gymName, todayISO());
 
   const sendEmail = async () => {
     setEmail({ status: 'sending', error: '' });
@@ -46,6 +46,8 @@ function Reminder({ member, expired }) {
 }
 
 function Detail({ member: m }) {
+  const { access } = useAuth();
+  const readOnly = access !== 'full'; // a Trainer only looks
   const { removeMember, refresh, refreshing } = useMembers();
   const [deleting, setDeleting] = useState(false);
   const today = todayISO();
@@ -83,7 +85,7 @@ function Detail({ member: m }) {
         <Badge kind={status.key} label={status.label} />
       </View>
 
-      {status.key !== 'active' && <Reminder key={`${m.id}-${m.expiryDate}`} member={m} expired={status.key === 'expired'} />}
+      {!readOnly && status.key !== 'active' && <Reminder key={`${m.id}-${m.expiryDate}`} member={m} expired={status.key === 'expired'} />}
 
       <Card>
         <Facts rows={[
@@ -104,10 +106,14 @@ function Detail({ member: m }) {
         />
       </Card>
 
-      <Button title="Upgrade plan / Edit details" icon="create-outline" onPress={() => go('edit')} />
-      <Button title="Update weight & height" icon="fitness-outline" variant="secondary" onPress={() => go('measurements')} />
-      <Button title="History" icon="time-outline" variant="secondary" onPress={() => go('history')} />
-      <Button title="Delete member" icon="trash-outline" variant="danger" onPress={confirmDelete} />
+      {!readOnly && (
+        <>
+          <Button title="Upgrade plan / Edit details" icon="create-outline" onPress={() => go('edit')} />
+          <Button title="Update weight & height" icon="fitness-outline" variant="secondary" onPress={() => go('measurements')} />
+          <Button title="History" icon="time-outline" variant="secondary" onPress={() => go('history')} />
+          <Button title="Delete member" icon="trash-outline" variant="danger" onPress={confirmDelete} />
+        </>
+      )}
     </Screen>
   );
 }

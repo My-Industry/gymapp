@@ -56,11 +56,13 @@ async function call(path, method = 'GET', body) {
 
 // ---- account ------------------------------------------------------------
 
-/** { user, role } for the signed-in person, or null. */
+/** What the server says about the signed-in person. Staff also have `gym`, `staffRole` (manager | trainer | housekeeping) and `name`. */
+const toSession = (d) => ({ user: d.user, role: d.role || 'staff', gym: d.gym || '', staffRole: d.staffRole || '', name: d.name || '' });
+
+/** The signed-in person (see toSession), or null. */
 export async function fetchSession() {
   try {
-    const data = await call('/api/me');
-    return { user: data.user, role: data.role || 'staff' };
+    return toSession(await call('/api/me'));
   } catch (err) {
     if (err.unauthorized) return null;
     throw err;
@@ -68,8 +70,7 @@ export async function fetchSession() {
 }
 
 export async function login(username, password) {
-  const data = await call('/api/login', 'POST', { username, password });
-  return { user: data.user, role: data.role || 'staff' };
+  return toSession(await call('/api/login', 'POST', { username, password }));
 }
 
 export const logout = () => call('/api/logout', 'POST');
@@ -98,3 +99,17 @@ export const loadAttendance = (date) => call(`/api/door?view=attendance${date ? 
 export const loadDevices = () => call('/api/door?view=devices');
 export const addDevice = (serial, name) => call('/api/door', 'POST', { serial, name });
 export const removeDevice = (serial) => call(`/api/door?serial=${encodeURIComponent(serial)}`, 'DELETE');
+
+// ---- staff and notices (the gym's own sheet) ----------------------------
+
+/** { gym, staff: [{ username, name, phone, email, role, roleLabel, status: 'invited' | 'active', login }] }. */
+export const listStaff = () => call('/api/connection?staff=1');
+/** No password: the person gets an email with a link to create their own. */
+export const addStaff = (person) => call('/api/connection?staff=1', 'POST', person);
+/** `change` is { role? , resend? }. */
+export const updateStaff = (username, change) => call('/api/connection?staff=1', 'PUT', { username, ...change });
+export const removeStaff = (username) => call(`/api/connection?staff=1&username=${encodeURIComponent(username)}`, 'DELETE');
+
+export const listNotices = () => call('/api/connection?notices=1');
+export const addNotice = (notice) => call('/api/connection?notices=1', 'POST', notice);
+export const removeNotice = (id) => call(`/api/connection?notices=1&id=${encodeURIComponent(id)}`, 'DELETE');
