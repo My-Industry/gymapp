@@ -24,7 +24,7 @@ export default function GetAppDialog({ onClose, reason = '' }) {
           <>
             <p className="muted small-text">For Android phones. Sign in with the same username and password.</p>
             <a className="primary get-app-link" href={ANDROID_APK_URL} rel="noopener noreferrer">
-              Download for Android ({ANDROID_APK_SIZE})
+              Download for Android (about {ANDROID_APK_SIZE})
             </a>
             <ol className="muted small-text">
               <li>Open this page on your Android phone and tap Download.</li>
