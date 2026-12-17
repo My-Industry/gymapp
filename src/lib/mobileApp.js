@@ -3,7 +3,7 @@
 //   cd mobile && npx eas-cli@latest build -p android --profile preview
 //   gh release upload android-app gym-manager.apk --clobber --repo My-Industry/gymapp
 export const ANDROID_APK_URL = 'https://github.com/My-Industry/gymapp/releases/download/android-app/gym-manager.apk';
-export const ANDROID_APK_SIZE = '95 MB'; // shown so people on mobile data know before they download
+export const ANDROID_APK_SIZE = '100 MB'; // shown so people on mobile data know before they download
 
 /**
  * True for a browser on an Android phone or tablet, where we have an app to offer. A best guess from the browser's
