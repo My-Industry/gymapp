@@ -5,12 +5,19 @@
   "build": {
     "preview": {
       "distribution": "internal",
-      "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://gymapp-nine-tau.vercel.app" }
+      "android": {
+        "gradleCommand": ":app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://gymapp-nine-tau.vercel.app"
+      },
+      "autoIncrement": true
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_URL": "https://gymapp-nine-tau.vercel.app" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://gymapp-nine-tau.vercel.app"
+      }
     }
   }
 }
