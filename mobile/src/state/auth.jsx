@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { accessOf, titleOf } from '@lib/roles.js';
+import { gymNameFor } from '@lib/members.js';
 import * as api from '@/lib/api';
 
 const AuthContext = createContext(null);
@@ -40,6 +42,9 @@ export function AuthProvider({ children }) {
     notice: auth.notice,
     user: auth.session?.user || '',
     isAdmin: auth.session?.role === 'admin',
+    access: accessOf(auth.session), // 'full' | 'trainer' | 'housekeeping'
+    title: titleOf(auth.session), // Owner, Manager, Trainer or House Keeping
+    gymName: gymNameFor(auth.session?.gym || auth.session?.user || ''),
     signIn,
     signOut,
     expire,

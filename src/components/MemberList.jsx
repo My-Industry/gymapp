@@ -17,7 +17,7 @@ function FilterIcon() {
 
 const NO_FILTERS = { status: 'all', gymPackage: 'all', plan: 'all' };
 
-export default function MemberList({ members, onDelete, onUpdate, onShowHistory, onAddClick, initialStatus = 'all', gymName }) {
+export default function MemberList({ members, onDelete, onUpdate, onShowHistory, onAddClick, initialStatus = 'all', gymName, readOnly = false }) {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState({ ...NO_FILTERS, status: initialStatus }); // Home's tiles open this pre-filtered
   const [filterOpen, setFilterOpen] = useState(false);
@@ -75,8 +75,8 @@ export default function MemberList({ members, onDelete, onUpdate, onShowHistory,
     return (
       <section className="card empty">
         <h2>No members yet</h2>
-        <p>Register your first member to get started.</p>
-        <button className="primary" onClick={onAddClick}>Add member</button>
+        <p>{readOnly ? 'Members will show up here once they are registered.' : 'Register your first member to get started.'}</p>
+        {!readOnly && <button className="primary" onClick={onAddClick}>Add member</button>}
       </section>
     );
   }
@@ -94,6 +94,7 @@ export default function MemberList({ members, onDelete, onUpdate, onShowHistory,
         onUpdate={onUpdate}
         onShowHistory={onShowHistory}
         gymName={gymName}
+        readOnly={readOnly}
       />
     );
   }

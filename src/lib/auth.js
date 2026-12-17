@@ -12,10 +12,13 @@ async function call(path, options = {}) {
   return { status: res.status, data };
 }
 
+/** What the server says about the signed-in person. Staff also have `gym`, `staffRole` (manager | trainer | housekeeping) and `name`. */
+const toSession = (d) => ({ user: d.user, role: d.role || 'staff', gym: d.gym || '', staffRole: d.staffRole || '', name: d.name || '' });
+
 /** Returns { user, role } for the signed-in person, or null. Throws if the server can't be reached. */
 export async function fetchSession() {
   const { status, data } = await call('/api/me');
-  if (status === 200 && data.user) return { user: data.user, role: data.role || 'staff' };
+  if (status === 200 && data.user) return toSession(data);
   if (status === 401) return null;
   throw new Error('Could not check your session.');
 }
@@ -27,7 +30,7 @@ export async function login(username, password) {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     });
-    if (status === 200 && data.user) return { user: data.user, role: data.role || 'staff' };
+    if (status === 200 && data.user) return toSession(data);
     return { error: data.error || 'Could not sign in. Please try again.' };
   } catch {
     return { error: "Can't reach the server. Check your connection and try again." };
@@ -67,14 +70,15 @@ export async function forgotPassword(email) {
   }
 }
 
-/** Sets a new password with the token from the reset link. Returns { ok: true } or { error }. */
-export async function resetPassword(token, password) {
+/** Sets a new password with the token from the reset link, or, with `gym`, creates a staff member's first password
+ *  from the invitation link. Returns { ok: true, login? } or { error }. */
+export async function resetPassword(token, password, gym) {
   try {
     const { status, data } = await call('/api/reset-password', {
       method: 'POST',
-      body: JSON.stringify({ token, password }),
+      body: JSON.stringify(gym ? { token, password, gym } : { token, password }),
     });
-    if (status === 200) return { ok: true };
+    if (status === 200) return { ok: true, login: data.login };
     return { error: data.error || 'Could not change the password. Please try again.' };
   } catch {
     return { error: "Can't reach the server. Check your connection and try again." };

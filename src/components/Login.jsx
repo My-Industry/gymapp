@@ -44,6 +44,7 @@ export default function Login({ onLogin, onSignUp, onForgot, notice = '', initia
             autoFocus={!initialUsername}
             required
           />
+          <span className="hint muted">Staff: type <b>yourname@gymname</b>, as your manager gave it to you.</span>
         </label>
         <label>
           Password

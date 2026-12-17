@@ -18,6 +18,8 @@ export default function AppLayout() {
         <Stack.Screen name="releases" options={{ title: 'Release notes' }} />
         <Stack.Screen name="attendance" options={{ title: 'Attendance' }} />
         <Stack.Screen name="campaigns" options={{ title: 'Campaigns' }} />
+        <Stack.Screen name="notices" options={{ title: 'Notices' }} />
+        <Stack.Screen name="staff" options={{ title: 'Staff' }} />
       </Stack>
     </MembersProvider>
   );

@@ -9,7 +9,7 @@ import ExpiryReminder from './ExpiryReminder.jsx';
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
 // One member's detail card, opened from the Members page or from Monthly records.
-export default function MemberDetail({ member, members, backLabel, onBack, onDelete, onUpdate, onShowHistory, gymName }) {
+export default function MemberDetail({ member, members, backLabel, onBack, onDelete, onUpdate, onShowHistory, gymName, readOnly = false }) {
   const [editing, setEditing] = useState(false);
   const [measuring, setMeasuring] = useState(false); // the quick "update weight & height" form
   const [justSaved, setJustSaved] = useState(false);
@@ -51,7 +51,7 @@ export default function MemberDetail({ member, members, backLabel, onBack, onDel
         <MeasurementsForm member={member} onSave={save} onCancel={() => setMeasuring(false)} />
       ) : (
         <>
-          {m.status.key !== 'active' && <ExpiryReminder key={`${m.id}-${m.expiryDate}`} member={m} gymName={gymName} />}
+          {!readOnly && m.status.key !== 'active' && <ExpiryReminder key={`${m.id}-${m.expiryDate}`} member={m} gymName={gymName} />}
 
           <dl className="facts">
             <dt>Phone</dt><dd className="mono">{formatPhone(m.phone)}</dd>
@@ -76,7 +76,7 @@ export default function MemberDetail({ member, members, backLabel, onBack, onDel
             {m.createdAt && <><dt>Registered on</dt><dd>{formatDate(String(m.createdAt).slice(0, 10))}</dd></>}
           </dl>
 
-          <div className="form-actions">
+          {!readOnly && <div className="form-actions">
             <button className="primary" onClick={() => { setEditing(true); setJustSaved(false); }}>
               Upgrade plan / Edit details
             </button>
@@ -85,7 +85,7 @@ export default function MemberDetail({ member, members, backLabel, onBack, onDel
             </button>
             <button className="secondary" onClick={() => onShowHistory(m.id)}>History</button>
             <button className="secondary danger-btn" onClick={confirmDelete}>Delete member</button>
-          </div>
+          </div>}
         </>
       )}
     </section>

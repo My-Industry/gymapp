@@ -9,7 +9,7 @@ export const NO_FILTERS = { status: 'all', gymPackage: 'all', plan: 'all' };
 const NO_HISTORY = { status: 'idle', months: [], error: '', code: '', stale: true };
 
 export function MembersProvider({ children }) {
-  const { expire } = useAuth();
+  const { expire, access } = useAuth();
   const [members, setMembers] = useState([]);
   const [load, setLoad] = useState({ status: 'loading', error: '', code: '' }); // 'loading' | 'ready' | 'error'
   const [refreshing, setRefreshing] = useState(false);
@@ -50,7 +50,11 @@ export function MembersProvider({ children }) {
     }
   }, [run]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  // House Keeping has no access to members: nothing to load.
+  useEffect(() => {
+    if (access === 'housekeeping') setLoad({ status: 'ready', error: '', code: '' });
+    else refresh();
+  }, [refresh, access]);
 
   /** Applies the server's answer to a change. */
   const apply = (data) => {

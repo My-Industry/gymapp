@@ -680,3 +680,11 @@ button.home-tile:hover { border-color: var(--accent); }
 .door-settings dd { margin: 0; }
 .card-title input[type="date"] { width: auto; }
 .door-empty { margin-bottom: .75rem; }
+
+/* Profile -> Staff */
+.staff-list { list-style: none; margin: .75rem 0; padding: 0; display: grid; gap: .5rem; }
+.staff-list li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap; padding: .6rem .75rem; border: 1px solid var(--border, #e5e7eb); border-radius: 10px; }
+.staff-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.staff-actions select { width: auto; padding: .3rem .5rem; font-size: .85rem; }
+.notice-text { margin: .3rem 0; white-space: pre-wrap; }
+.form textarea { padding: .55rem .7rem; border: 1px solid var(--border); border-radius: 8px; background: #fff; width: 100%; font: inherit; resize: vertical; }

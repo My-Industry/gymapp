@@ -12,20 +12,20 @@ export function formatBackupTime(iso) {
   return today ? time : `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })}, ${time}`;
 }
 
-function ProfileCard({ user, isAdmin }) {
+function ProfileCard({ user, title }) {
   return (
     <div className="card narrow">
       <h2>Profile</h2>
       <dl className="facts">
         <dt>Username</dt><dd>{user}</dd>
-        <dt>Role</dt><dd>{isAdmin ? 'Admin' : 'Staff'}</dd>
+        <dt>Role</dt><dd>{title}</dd>
       </dl>
     </div>
   );
 }
 
 // The Profile page. Everyone sees their account; admins also manage the Google Sheet here.
-export default function Settings({ user, isAdmin, backup, memberCount, connectOpen = false, onConnectionChange, onUnauthorized, onHelp }) {
+export default function Settings({ user, title, isAdmin, backup, memberCount, connectOpen = false, onConnectionChange, onUnauthorized, onHelp }) {
   const { settings, status, error: backupError } = backup;
   const [busy, setBusy] = useState(null); // 'backup' | null
 
@@ -45,7 +45,7 @@ export default function Settings({ user, isAdmin, backup, memberCount, connectOp
   if (!isAdmin) {
     return (
       <div className="settings">
-        <ProfileCard user={user} isAdmin={false} />
+        <ProfileCard user={user} title={title} />
         <div className="card narrow">
           <p className="muted small-text">Only an admin can connect a Google Sheet or change these settings.</p>
         </div>
@@ -61,7 +61,7 @@ export default function Settings({ user, isAdmin, backup, memberCount, connectOp
       : `OneDrive › ${settings.microsoft.path}${settings.microsoft.account ? ` (${settings.microsoft.account})` : ''}`;
     return (
       <div className="settings">
-      <ProfileCard user={user} isAdmin />
+      <ProfileCard user={user} title={title} />
       <div className="card narrow">
         <h2>Backup</h2>
         <div className="alert success">
@@ -106,7 +106,7 @@ export default function Settings({ user, isAdmin, backup, memberCount, connectOp
   /* ---------------------------------------------------------- not connected */
   return (
     <div className="settings">
-      <ProfileCard user={user} isAdmin />
+      <ProfileCard user={user} title={title} />
       <div className="card narrow">
         <h2>Google Sheets</h2>
         <p className="muted small-text">

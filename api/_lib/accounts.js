@@ -8,6 +8,10 @@
 //   Devices tab          Serial | Username | Name | Registered At | Last Seen   (door machines, see adms.js)
 //   Super Admins tab     Username | Email | Password Hash | Created At | Invite Token Hash | Invite Expires At
 //                        (the application owner's console; see superadmin.js and scripts/create-superadmin.mjs)
+//   Staff tab            Username | Password Hash | Name | Created At | Gym | Phone | Email | Role | Invite Token Hash | Invite Expires At
+//   Notices tab          Gym | Created At | Title | Message | By
+//                        (a gym's own staff logins and notices. NOT in this server sheet: they live in the gym's own
+//                        sheet, see staff.js)
 //
 // The last three Accounts columns are a gym's own Google connection (see api/connection.js).
 // Only password HASHES are stored, reset tokens are stored as hashes too, and the private key is
@@ -24,6 +28,12 @@ export const ACCOUNT_HEADERS = [
 export const RESET_HEADERS = ['Username', 'Token Hash', 'Expires At', 'Created At', 'Used'];
 export const SUPER_HEADERS = ['Username', 'Email', 'Password Hash', 'Created At', 'Invite Token Hash', 'Invite Expires At'];
 export const DEVICE_HEADERS = ['Serial', 'Username', 'Name', 'Registered At', 'Last Seen'];
+export const STAFF_HEADERS = [
+  'Username', 'Password Hash', 'Name', 'Created At', 'Gym', 'Phone', 'Email', 'Role', 'Invite Token Hash', 'Invite Expires At',
+];
+export const NOTICE_HEADERS = ['Gym', 'Created At', 'Title', 'Message', 'By'];
+const NOTICES_TAB = 'Notices';
+const STAFF_TAB = 'Staff';
 const DEVICES_TAB = 'Devices';
 const ACCOUNTS_TAB = 'Accounts';
 const SUPER_TAB = 'Super Admins';
@@ -369,7 +379,151 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
     device.lastSeen = new Date(now()).toISOString(); // the cached object, so the next poll doesn't write again
   }
 
+  // ---- staff logins of one gym (see staff.js; this store is then made for the GYM's sheet) ----------------
+  // `Gym` matters when several gyms share the default sheet: a gym only ever sees its own rows.
+  // A staff member created from an invite has no password hash until they open the emailed link.
+
+  const toStaff = ({ values, row }) => ({
+    username: clean(values[0]).toLowerCase(),
+    hash: clean(values[1]),
+    name: clean(values[2]),
+    createdAt: clean(values[3]),
+    gym: clean(values[4]).toLowerCase(),
+    phone: clean(values[5]),
+    email: clean(values[6]).toLowerCase(),
+    role: ['manager', 'trainer', 'housekeeping'].includes(clean(values[7])) ? clean(values[7]) : 'trainer',
+    inviteHash: clean(values[8]),
+    inviteExpires: Number(values[9]) || 0,
+    row,
+  });
+  const staffValues = (x) => [
+    x.username, x.hash || '', x.name || '', x.createdAt || '', x.gym, x.phone || '', x.email || '', x.role,
+    x.inviteHash || '', x.inviteExpires || '',
+  ];
+
+  async function listStaff(gym) {
+    const g = clean(gym).toLowerCase();
+    return (await readRows(STAFF_TAB, STAFF_HEADERS)).map(toStaff).filter((x) => x.gym === g);
+  }
+
+  let staffCache = null; // { gym, list, at }
+  async function staffCached(gym, maxAgeMs = CACHE_MS) {
+    const g = clean(gym).toLowerCase();
+    if (staffCache && staffCache.gym === g && now() - staffCache.at < maxAgeMs) return staffCache.list;
+    try {
+      const list = await listStaff(g);
+      staffCache = { gym: g, list, at: now() };
+      return list;
+    } catch (err) {
+      if (staffCache && staffCache.gym === g) return staffCache.list;
+      throw err;
+    }
+  }
+
+  /** A staff login of this gym, or null. Removing the row signs them out within seconds. */
+  async function findStaff(gym, username) {
+    const name = clean(username).toLowerCase();
+    const find = (list) => list.find((x) => x.username === name) || null;
+    return find(await staffCached(gym)) || find(await staffCached(gym, REFRESH_MS));
+  }
+
+  /**
+   * Adds a staff member (no password yet). Throws SheetsError('conflict') with `.field` = 'username' | 'email'
+   * when this gym already has them. `username` may be taken by someone else: the caller picks a free one first
+   * (see uniqueUsername in staff.js).
+   */
+  async function addStaff({ gym, username, name, phone, email, role }) {
+    const user = clean(username).toLowerCase();
+    const mail = clean(email).toLowerCase();
+    const all = await listStaff(gym);
+    const taken = (field) => Object.assign(new SheetsError('conflict',
+      field === 'email' ? 'A staff member with that email already exists.' : 'That username is already taken.', 409), { field });
+    if (all.some((x) => x.username === user)) throw taken('username');
+    if (mail && all.some((x) => x.email === mail)) throw taken('email');
+    await appendRow(STAFF_TAB, STAFF_HEADERS, staffValues({
+      username: user, name: clean(name), phone: clean(phone), email: mail, role,
+      createdAt: new Date(now()).toISOString(), gym: clean(gym).toLowerCase(),
+    }));
+    staffCache = null;
+  }
+
+  async function staffRowOf(gym, username) {
+    const x = (await listStaff(gym)).find((m) => m.username === clean(username).toLowerCase());
+    if (!x) throw new SheetsError('not-found-account', 'Staff member not found.', 404);
+    return x;
+  }
+
+  /** Saves (or, with '' and 0, clears) the one-time create-your-password link. Only its hash is stored. */
+  async function setStaffInvite(gym, username, inviteHash, inviteExpires) {
+    const x = await staffRowOf(gym, username);
+    await writeRow(STAFF_TAB, STAFF_HEADERS, x.row, staffValues({ ...x, inviteHash, inviteExpires }));
+    staffCache = null;
+  }
+
+  /** The staff member whose unexpired link has this hash, or null. */
+  async function findStaffInvite(gym, inviteHash) {
+    const t = now();
+    return (await listStaff(gym)).find((x) => x.inviteHash && x.inviteHash === inviteHash && x.inviteExpires > t) || null;
+  }
+
+  /** Sets their password and uses up the link in one write, so it can't be used twice. */
+  async function setStaffPassword(gym, username, hash) {
+    const x = await staffRowOf(gym, username);
+    await writeRow(STAFF_TAB, STAFF_HEADERS, x.row, staffValues({ ...x, hash, inviteHash: '', inviteExpires: 0 }));
+    staffCache = null;
+  }
+
+  async function setStaffRole(gym, username, role) {
+    const x = await staffRowOf(gym, username);
+    await writeRow(STAFF_TAB, STAFF_HEADERS, x.row, staffValues({ ...x, role }));
+    staffCache = null;
+  }
+
+  /** Deletes a staff login (the row is blanked). Returns whether one was removed. */
+  async function removeStaff(gym, username) {
+    const x = (await listStaff(gym)).find((m) => m.username === clean(username).toLowerCase());
+    if (!x) return false;
+    await writeRow(STAFF_TAB, STAFF_HEADERS, x.row, STAFF_HEADERS.map(() => ''));
+    staffCache = null;
+    return true;
+  }
+
+  // ---- notices from the manager to the staff (the gym's own sheet again) ------------------------------
+
+  const toNotice = ({ values, row }) => ({
+    gym: clean(values[0]).toLowerCase(),
+    createdAt: clean(values[1]),
+    title: clean(values[2]),
+    message: String(values[3] ?? '').trim(),
+    by: clean(values[4]),
+    row,
+  });
+
+  /** This gym's notices, newest first. */
+  async function listNotices(gym) {
+    const g = clean(gym).toLowerCase();
+    return (await readRows(NOTICES_TAB, NOTICE_HEADERS)).map(toNotice).filter((n) => n.gym === g)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async function addNotice({ gym, title, message, by }) {
+    await readRows(NOTICES_TAB, NOTICE_HEADERS); // makes the tab and its header on first use
+    await appendRow(NOTICES_TAB, NOTICE_HEADERS, [
+      clean(gym).toLowerCase(), new Date(now()).toISOString(), clean(title), String(message ?? '').trim(), clean(by),
+    ]);
+  }
+
+  /** Deletes the notice made at `createdAt` (its id). Returns whether one was removed. */
+  async function removeNotice(gym, createdAt) {
+    const n = (await listNotices(gym)).find((m) => m.createdAt === clean(createdAt));
+    if (!n) return false;
+    await writeRow(NOTICES_TAB, NOTICE_HEADERS, n.row, NOTICE_HEADERS.map(() => ''));
+    return true;
+  }
+
   return {
+    listStaff, findStaff, addStaff, setStaffInvite, findStaffInvite, setStaffPassword, setStaffRole, removeStaff,
+    listNotices, addNotice, removeNotice,
     listDevices, findDevice, addDevice, removeDevice, touchDevice,
     list, listCached, findByUsername, findByEmail, add, isEmpty, setPassword, setConnection,
     hasRecentReset, createReset, removeReset, findReset, markResetUsed,

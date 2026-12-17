@@ -194,3 +194,57 @@ export function reminderEmail({ gymName, member, daysLeft }) {
     }),
   };
 }
+
+/** "<gym> wants to register you as a <role>" with a button to create the password. `link` is the one-time link. */
+export function staffInviteEmail({ gymName, name, role, username, link, hours }) {
+  const url = safeUrl(link);
+  const days = hours % 24 === 0 ? `${hours / 24} day${hours === 24 ? '' : 's'}` : `${hours} hours`;
+  const button = url ? `
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 8px;"><tr>
+          <td bgcolor="${ACCENT}" style="background:${ACCENT};border-radius:8px;"><a href="${escapeHtml(url)}" style="display:inline-block;padding:13px 28px;font-family:${FONT};font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px;border-bottom:2px solid ${ACCENT_DARK};">Click here to create your password</a></td>
+        </tr></table>` : '';
+
+  const body = `
+        <h1 style="margin:0 0 6px;font-size:24px;line-height:1.3;color:${INK};">Hi ${escapeHtml(name)},</h1>
+        <p style="margin:0 0 20px;"><strong>${escapeHtml(gymName)}</strong> wants to register you as a <strong>${escapeHtml(role)}</strong> here.</p>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#fdece6;border-radius:10px;margin-bottom:16px;"><tr>
+          <td align="center" style="padding:16px 20px;font-family:${FONT};">
+            <div style="font-size:12px;color:${ACCENT_DARK};text-transform:uppercase;letter-spacing:.6px;">Your role</div>
+            <div style="font-size:26px;font-weight:800;color:${ACCENT_DARK};line-height:1.3;">${escapeHtml(role)}</div>
+            <div style="font-size:13px;color:${ACCENT_DARK};margin-top:2px;">at ${escapeHtml(gymName)}</div>
+          </td>
+        </tr></table>
+        ${button}
+        <p style="margin:14px 0 0;font-size:13px;color:${MUTED};">This link works once and expires in ${days}. After you create your password, sign in with the username <strong style="color:${INK};">${escapeHtml(username)}@${escapeHtml(gymNameKey(gymName))}</strong>.</p>
+        <p style="margin:12px 0 24px;font-size:13px;color:${MUTED};">If you weren't expecting this, ignore this email and nothing will happen.</p>`;
+
+  const year = new Date().getFullYear();
+  const login = `${username}@${gymNameKey(gymName)}`;
+  const text = [
+    `Hi ${name},`,
+    '',
+    `${gymName} wants to register you as a ${role} here.`,
+    '',
+    url ? `Click here to create your password: ${url}` : '',
+    '',
+    `The link works once and expires in ${days}. Afterwards sign in with the username ${login}.`,
+    "If you weren't expecting this, ignore this email and nothing will happen.",
+    '',
+    `${APP_NAME} - Powered by ${COMPANY}`,
+    `(c) ${year} ${COMPANY}. All rights reserved.`,
+  ].filter((l, i, a) => l !== '' || a[i - 1] !== '').join('\n');
+
+  return {
+    subject: `${gymName} wants to register you as a ${role}`,
+    text,
+    html: shell({
+      brand: gymName,
+      preheader: `${gymName} wants to register you as a ${role}. Create your password to get started.`,
+      note: `You received this email because ${gymName} added this address as a staff member.`,
+      body,
+    }),
+  };
+}
+
+// The gym's sign-in name is its lower-case username; gymNameFor() only capitalised it for display.
+const gymNameKey = (gymName) => String(gymName ?? '').toLowerCase();

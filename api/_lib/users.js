@@ -7,6 +7,7 @@ import {
   COOKIE_NAME, burnTime, normalizeUsername, parseCookies, readConfig, roleOf, verifyPassword, verifyToken,
 } from './auth.js';
 import { getAccountStore } from './accounts.js';
+import { authenticateStaff, splitStaffLogin, staffSession } from './staff.js';
 
 /**
  * Checks a username and password. Returns { user, role }, or null when they are wrong.
@@ -19,6 +20,8 @@ export async function authenticate(env, username, password) {
 
   const envHash = config.users?.get(name);
   if (envHash) return verifyPassword(pw, envHash) ? { user: name, role: roleOf(config, name) } : null;
+
+  if (splitStaffLogin(name)) return authenticateStaff(env, name, pw, config); // "ravi@irongym": a gym's staff login
 
   const store = getAccountStore(env);
   const account = store ? await store.findByUsername(name) : null;
@@ -36,6 +39,15 @@ export async function getSession(req, env = process.env) {
   const user = verifyToken(parseCookies(req.headers?.cookie)[COOKIE_NAME], config.secret);
   if (!user) return null;
   if (config.users.has(user)) return { user, role: roleOf(config, user) };
+
+  if (splitStaffLogin(user)) {
+    try {
+      return await staffSession(env, user, config);
+    } catch (err) {
+      console.error(err.message);
+      return null;
+    }
+  }
 
   const store = getAccountStore(env);
   if (!store) return null;

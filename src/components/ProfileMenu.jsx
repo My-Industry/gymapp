@@ -12,6 +12,16 @@ function GearIcon() {
   );
 }
 
+function StaffIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20a6.5 6.5 0 0 1 13 0M17 4.5a3.5 3.5 0 0 1 0 7M18.5 14.5A6.5 6.5 0 0 1 21.5 20" />
+    </svg>
+  );
+}
+
 function InfoIcon() {
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
@@ -34,7 +44,7 @@ function PhoneIcon() {
 
 // Desktop: the person icon in the top bar opens a small card with who is signed in,
 // links to Settings, About us and Get mobile app, the app version (opens the release notes) and Sign out.
-export default function ProfileMenu({ user, isAdmin, active, onSettings, onAbout, onGetApp, onShowVersion, onLogout }) {
+export default function ProfileMenu({ user, title, canManageStaff, active, onSettings, onStaff, onAbout, onGetApp, onShowVersion, onLogout }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -51,7 +61,7 @@ export default function ProfileMenu({ user, isAdmin, active, onSettings, onAbout
     };
   }, [open]);
 
-  const role = isAdmin ? 'Admin' : 'Staff';
+  const role = title;
   const pick = (fn) => () => { setOpen(false); fn(); };
 
   return (
@@ -80,6 +90,11 @@ export default function ProfileMenu({ user, isAdmin, active, onSettings, onAbout
           <button className="profile-menu-item" role="menuitem" onClick={pick(onSettings)}>
             <GearIcon /> Settings
           </button>
+          {canManageStaff && (
+            <button className="profile-menu-item" role="menuitem" onClick={pick(onStaff)}>
+              <StaffIcon /> Staff
+            </button>
+          )}
           <button className="profile-menu-item" role="menuitem" onClick={pick(onAbout)}>
             <InfoIcon /> About us
           </button>
