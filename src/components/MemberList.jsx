@@ -51,8 +51,9 @@ export default function MemberList({ members, onDelete, onUpdate, onShowHistory,
     [listed, today],
   );
   const statusCounts = useMemo(() => ({
-    all: withStatus.length,
-    active: withStatus.filter((m) => m.status.key !== 'expired').length,
+    all: withStatus.filter((m) => m.status.key !== 'inactive').length,
+    active: withStatus.filter((m) => m.status.key !== 'expired' && m.status.key !== 'inactive').length,
+    inactive: withStatus.filter((m) => m.status.key === 'inactive').length,
     expiring: withStatus.filter((m) => m.status.key === 'expiring').length,
     expired: withStatus.filter((m) => m.status.key === 'expired').length,
   }), [withStatus]);
@@ -160,7 +161,7 @@ export default function MemberList({ members, onDelete, onUpdate, onShowHistory,
 
       {activeFilters > 0 && (
         <p className="muted filter-summary">
-          Showing {rows.length} of {listed.length} members.{' '}
+          Showing {rows.length} of {statusCounts.all} members.{' '}
           <button type="button" className="link" onClick={() => setFilters(NO_FILTERS)}>Clear filters</button>
         </p>
       )}

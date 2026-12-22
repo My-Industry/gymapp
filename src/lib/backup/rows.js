@@ -10,6 +10,7 @@ export const HEADERS = [
   'Member ID', 'Name', 'Phone', 'Plan', 'Fee',
   'Start Date', 'Expiry Date', 'WhatsApp Consent', 'Registered On', 'Package',
   'Date of Birth', 'Weight (kg)', 'Height (cm)', 'Email',
+  'Status', 'Inactive Since',
 ];// New columns are only ever added at the end, so existing sheets keep their column positions.
 
 const positiveNumber = (v) => {
@@ -34,6 +35,8 @@ export function memberToRow(m) {
     m.weightKg ?? '',
     m.heightCm ?? '',
     m.email || '',
+    m.inactive ? 'Inactive' : 'Active', // Inactive = left the gym; the row (and the ID) stays so they can come back
+    m.inactive ? m.inactiveSince || '' : '',
   ];
 }
 
@@ -48,7 +51,7 @@ export function membersToRows(members) {
  * phone typed with spaces, ...). Returns null for rows without an id or name.
  */
 export function rowToMember(row) {
-  const [id, name, phone, plan, fee, startDate, expiryDate, consent, createdOn, gymPackage, dob, weight, height, email] =
+  const [id, name, phone, plan, fee, startDate, expiryDate, consent, createdOn, gymPackage, dob, weight, height, email, status, inactiveSince] =
     Array.from({ length: HEADERS.length }, (_, i) => row?.[i] ?? '');
   const memberId = String(id).trim();
   const memberName = String(name).trim();
@@ -75,5 +78,7 @@ export function rowToMember(row) {
     weightKg: positiveNumber(weight),
     heightCm: positiveNumber(height),
     email: normalizeEmail(email), // '' for members added before emails existed
+    inactive: String(status).trim().toLowerCase() === 'inactive',
+    inactiveSince: parseAnyDate(inactiveSince) || '',
   };
 }

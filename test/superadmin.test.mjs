@@ -5,9 +5,10 @@ import { generateKeyPairSync } from 'node:crypto';
 import { createAccountStore, setAccountStoreForTests } from '../api/_lib/accounts.js';
 import { COOKIE_NAME, createToken, hashPassword, verifyPassword, verifyToken } from '../api/_lib/auth.js';
 import {
-  INVITE_HOURS, InviteError, SUPER_COOKIE, createSuperToken, gymsOverview, inviteSuperAdmin, readSuperConfig, verifySuperToken,
+  INVITE_HOURS, InviteError, SUPER_COOKIE, clearResetThrottleForTests, requestSuperReset, createSuperToken, gymsOverview, inviteSuperAdmin, readSuperConfig, verifySuperToken,
 } from '../api/_lib/superadmin.js';
 import { hashToken } from '../api/_lib/resetToken.js';
+import { setMailTransportForTests } from '../api/_lib/mailer.js';
 import { isSuperAdminPath, superPage } from '../src/lib/superadmin.js';
 import superadmin from '../api/superadmin.js';
 import me from '../api/me.js';
@@ -69,6 +70,7 @@ test('console addresses ignore capital letters', () => {
   assert.equal(superPage('/Superadmin/Login'), 'login');
   assert.equal(superPage('/superAdmin/register/'), 'register');
   assert.equal(superPage('/Superadmin/Set-Password'), 'set-password');
+  assert.equal(superPage('/Superadmin/Forgot-Password'), 'forgot');
   assert.equal(superPage('/superadmin'), 'home');
   assert.equal(superPage('/superadmin/anything'), 'home');
 });
@@ -317,5 +319,93 @@ test('the script checks its input and withdraws the link when the email fails', 
     );
     await assert.rejects(invite(store, { send: async () => ({ sent: false }) }), /Email is not set up/);
     assert.equal((await setPassword(tokenIn(link), 'Brand-New1!')).statusCode, 400); // withdrawn, so it can't be used
+  });
+});
+
+// ---- forgot password --------------------------------------------------------
+
+/** A super admin with a password, plus a fake mail server. */
+async function withSuperAdmin(fn) {
+  await withOwner(async ({ fake, store }) => {
+    process.env.APP_URL = BASE;
+    clearResetThrottleForTests();
+    const sent = [];
+    const mail = { fail: false };
+    setMailTransportForTests({ sendMail: async (m) => { if (mail.fail) throw new Error('mail server said no'); sent.push(m); } });
+    try {
+      await store.addSuperAdmin({ username: 'newboss', email: 'new.boss@example.com' });
+      await store.setSuperPassword('newboss', hashPassword('Old-Pass1!'));
+      await fn({ fake, store, sent, mail });
+    } finally {
+      setMailTransportForTests(null);
+    }
+  });
+}
+const forgot = (email) => call('POST', { body: { action: 'forgot', email } });
+const resetTokenIn = (m) => /token=([\w-]+)/.exec(m.text)[1];
+
+test('forgot password: a super admin gets a one-hour link and can choose a new password with it, once', async () => {
+  await withSuperAdmin(async ({ fake, sent }) => {
+    const res = await forgot(' New.Boss@Example.com ');
+    assert.equal(res.statusCode, 200);
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].to, 'new.boss@example.com');
+    assert.match(sent[0].text, /newboss/);
+    assert.match(sent[0].text, new RegExp(`${BASE}/superadmin/set-password\\?token=`));
+    const token = resetTokenIn(sent[0]);
+
+    const row = fake.state.tabs.get('Super Admins')[1];
+    assert.equal(row[4], hashToken(token)); // only the hash is stored
+    assert.ok(Number(row[5]) - Date.now() <= 60 * 60_000 && Number(row[5]) > Date.now());
+    assert.ok(!JSON.stringify(fake.state.tabs.get('Super Admins')).includes(token));
+
+    assert.equal((await setPassword(token, 'Fresh-Pass2!')).statusCode, 200);
+    assert.equal((await setPassword(token, 'Another-Pass3!')).statusCode, 400); // used up
+    assert.equal((await call('POST', { body: { action: 'login', username: 'newboss', password: 'Old-Pass1!' } })).statusCode, 401);
+    assert.equal((await call('POST', { body: { action: 'login', username: 'newboss', password: 'Fresh-Pass2!' } })).statusCode, 200);
+  });
+});
+
+test('forgot password gives the same answer for an unknown email and sends nothing', async () => {
+  await withSuperAdmin(async ({ sent }) => {
+    const known = await forgot('new.boss@example.com');
+    const unknown = await forgot('stranger@example.com');
+    assert.equal(unknown.statusCode, 200);
+    assert.deepEqual(unknown.body, known.body);
+    assert.equal(sent.length, 1, 'only the real super admin got an email');
+    assert.equal((await forgot('not an email')).statusCode, 400);
+    assert.equal((await forgot('')).statusCode, 400);
+  });
+});
+
+test('forgot password: a repeat within a minute is ignored; a newer link replaces the older one', async () => {
+  await withSuperAdmin(async ({ store, sent }) => {
+    const base = { accounts: store, email: 'new.boss@example.com', baseUrl: BASE, send: async (m) => { sent.push({ ...m, text: m.link }); return { sent: true }; } };
+    const t0 = Date.now();
+    assert.deepEqual(await requestSuperReset({ ...base, now: t0 }), { sent: true });
+    assert.deepEqual(await requestSuperReset({ ...base, now: t0 + 10_000 }), { sent: false }); // too soon
+    assert.deepEqual(await requestSuperReset({ ...base, now: t0 + 61_000 }), { sent: true });
+    const [first, second] = sent.map((m) => new URL(m.link).searchParams.get('token'));
+    assert.equal(await store.findSuperInvite(hashToken(first)), null, 'the earlier link no longer works');
+    assert.equal((await store.findSuperInvite(hashToken(second))).username, 'newboss');
+  });
+});
+
+test('forgot password: when the email cannot be sent the link is withdrawn and nothing is left behind', async () => {
+  await withSuperAdmin(async ({ fake, mail }) => {
+    mail.fail = true;
+    const res = await forgot('new.boss@example.com');
+    assert.equal(res.statusCode, 503);
+    const row = fake.state.tabs.get('Super Admins')[1];
+    assert.equal(row[4] || '', '');
+    assert.equal(Number(row[5]) || 0, 0);
+  });
+});
+
+test('forgot password is refused with a clear message when email is not set up', async () => {
+  await withOwner(async () => {
+    const res = await forgot('new.boss@example.com');
+    assert.equal(res.statusCode, 503);
+    assert.match(res.body.error, /Email isn't set up/);
   });
 });

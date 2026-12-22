@@ -140,10 +140,11 @@ export function Badge({ kind, label }) {
 /** A coloured message box. kind: 'error' | 'success'. Renders nothing without content. */
 export function Alert({ kind = 'error', children }) {
   if (!children) return null;
-  const error = kind === 'error';
+  const [backgroundColor, color] = kind === 'error' ? [colors.badBg, colors.bad]
+    : kind === 'info' ? [colors.neutralBg, colors.text] : [colors.goodBg, colors.good];
   return (
-    <View style={[styles.alert, { backgroundColor: error ? colors.badBg : colors.goodBg }]} accessibilityRole="alert">
-      <Text style={{ color: error ? colors.bad : colors.good, lineHeight: 20 }}>{children}</Text>
+    <View style={[styles.alert, { backgroundColor }]} accessibilityRole="alert">
+      <Text style={{ color, lineHeight: 20 }}>{children}</Text>
     </View>
   );
 }

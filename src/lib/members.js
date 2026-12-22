@@ -219,7 +219,8 @@ export const compareIds = (a, b) => String(a).localeCompare(String(b), undefined
  * Plans that expired earlier this month are still listed, marked as expired.
  */
 export function isListedMember(member, today = todayISO()) {
-  return String(member.expiryDate).slice(0, 7) >= today.slice(0, 7);
+  // Someone marked Inactive (left the gym) stays listed, under the Inactive filter, so they can be reactivated.
+  return Boolean(member.inactive) || String(member.expiryDate).slice(0, 7) >= today.slice(0, 7);
 }
 
 export const STATUS_FILTERS = [
@@ -227,6 +228,7 @@ export const STATUS_FILTERS = [
   { key: 'active', label: 'Active (plan running)' },
   { key: 'expiring', label: 'Expiring within 7 days' },
   { key: 'expired', label: 'Expired this month' },
+  { key: 'inactive', label: 'Inactive (left the gym)' },
 ];
 
 /**
@@ -236,6 +238,7 @@ export const STATUS_FILTERS = [
  */
 export function matchesFilters(member, status, filters) {
   const s = filters.status || 'all';
+  if ((status === 'inactive') !== (s === 'inactive')) return false; // Inactive people show only under their own filter
   if (s === 'active' && status === 'expired') return false;
   if ((s === 'expiring' || s === 'expired') && status !== s) return false;
   const pkg = filters.gymPackage || 'all';
@@ -360,6 +363,44 @@ export function findByPhone(members, normalizedPhone) {
   return members.find((m) => m.phone === normalizedPhone) || null;
 }
 
+const sameName = (a, b) => {
+  const clean = (s) => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+  return clean(a) !== '' && clean(a) === clean(b);
+};
+
+/**
+ * Is the person on the registration form a student who left (Inactive) and is coming back? Their details are
+ * tallied against inactive members only (an active member with the same phone is a plain duplicate):
+ *   - the same phone number, or
+ *   - the same name together with the same email, or the same date of birth.
+ * Returns the matching inactive member (the one who left most recently), or null.
+ */
+export function findReturningMember(members, input) {
+  const phone = normalizePhone(input.phone);
+  const email = normalizeEmail(input.email);
+  const dob = isValidISODate(input.dateOfBirth) ? input.dateOfBirth : parseAnyDate(input.dateOfBirth);
+  const matches = members.filter((m) => m.inactive && (
+    (phone && m.phone === phone)
+    || (sameName(m.name, input.name) && ((email && m.email === email) || (dob && m.dateOfBirth === dob)))
+  ));
+  matches.sort((a, b) => String(b.inactiveSince).localeCompare(String(a.inactiveSince)));
+  return matches[0] || null;
+}
+
+/** The record of a returning student after they are reactivated with what was typed on the form: same ID and history. */
+export function reactivatedMember(existing, details) {
+  return {
+    ...existing,
+    ...details,
+    email: details.email || existing.email || '',
+    dateOfBirth: details.dateOfBirth || existing.dateOfBirth || '', // what the form leaves blank is not wiped
+    weightKg: details.weightKg ?? existing.weightKg ?? null,
+    heightCm: details.heightCm ?? existing.heightCm ?? null,
+    inactive: false,
+    inactiveSince: '',
+  };
+}
+
 /**
  * Validates raw form/import input. Returns { errors: string[], member }.
  * `member` is only set when there are no errors; it has no id yet.
@@ -374,7 +415,11 @@ export function validateMember(input, existing = []) {
   else if (!phone) errors.push('Phone is not a valid 10-digit Indian mobile number');
   else {
     const dup = findByPhone(existing, phone);
-    if (dup) errors.push(`Phone already registered to ${dup.name} (${dup.id})`);
+    if (dup) {
+      errors.push(dup.inactive
+        ? `Phone already registered to ${dup.name} (${dup.id}), who is inactive. Open them and choose Reactivate to continue on the same ID`
+        : `Phone already registered to ${dup.name} (${dup.id})`);
+    }
   }
 
   // Email is optional; when given it must look like an address so the owner can really write to the member.
@@ -434,6 +479,7 @@ export function createMember(input, existing, now = new Date()) {
 
 export function memberStatus(member, today = todayISO()) {
   const left = daysBetween(today, member.expiryDate);
+  if (member.inactive) return { key: 'inactive', label: 'Inactive', daysLeft: left };
   if (left < 0) return { key: 'expired', label: `Expired ${-left}d ago`, daysLeft: left };
   if (left <= 7) return { key: 'expiring', label: left === 0 ? 'Expires today' : `${left}d left`, daysLeft: left };
   return { key: 'active', label: 'Active', daysLeft: left };

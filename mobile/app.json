@@ -2,7 +2,7 @@
   "expo": {
     "name": "Gym Manager",
     "slug": "gym-manager",
-    "version": "2.3.0",
+    "version": "2.2.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",

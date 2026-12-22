@@ -36,6 +36,7 @@ export default async function handler(req, res) {
     if (!member) return sendJson(res, 404, { error: 'That member no longer exists.' });
     const email = normalizeEmail(member.email);
     if (!email) return sendJson(res, 400, { error: 'This member has no valid email address.' });
+    if (member.inactive) return sendJson(res, 400, { error: 'This member is inactive (left the gym), so no reminder is sent.' });
     const status = memberStatus(member, todayInIndia());
     if (status.key === 'active') {
       return sendJson(res, 400, { error: "This member's plan doesn't expire within the next 7 days." });

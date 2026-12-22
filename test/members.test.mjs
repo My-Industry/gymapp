@@ -240,7 +240,7 @@ test('dashboard: counts, attention order and joined-this-month (no money)', () =
     m('F', '2026-12-30', { createdAt: '2026-12-01T00:00:00Z', plan: '2 Months' }),
   ];
   const s = dashboardStats(members, '2026-12-01');
-  assert.deepEqual(s.counts, { listed: 5, active: 5, expiring: 3, expired: 0 });
+  assert.deepEqual(s.counts, { listed: 5, inactive: 0, active: 5, expiring: 3, expired: 0 });
   assert.deepEqual(s.attention.map((x) => x.id), ['D', 'C', 'B']);
   assert.deepEqual(s.joined, { thisMonth: 1, lastMonth: 4 });
   assert.deepEqual(s.byPackage, [{ label: 'Basic Gym', count: 4 }, { label: 'Gym + Cardio', count: 1 }]);

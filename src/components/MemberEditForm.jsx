@@ -16,7 +16,7 @@ export default function MemberEditForm({ member, members, onSave, onCancel }) {
     gymPackage: member.gymPackage || DEFAULT_PACKAGE,
     plan: member.plan,
     fee: String(member.fee),
-    startDate: member.startDate,
+    startDate: member.inactive ? todayISO() : member.startDate, // coming back: the new plan starts today
     dateOfBirth: member.dateOfBirth || '',
     weightKg: member.weightKg == null ? '' : String(member.weightKg),
     heightCm: member.heightCm == null ? '' : String(member.heightCm),
@@ -62,7 +62,7 @@ export default function MemberEditForm({ member, members, onSave, onCancel }) {
     }
     setBusy(true);
     try {
-      await onSave({ ...member, ...result.member });
+      await onSave({ ...member, ...result.member, ...(member.inactive && { inactive: false, inactiveSince: '' }) }); // saving brings them back, on the same ID
     } catch (err) {
       setErrors([err.message || "Couldn't save the changes. Please try again."]);
       setBusy(false);
@@ -71,7 +71,8 @@ export default function MemberEditForm({ member, members, onSave, onCancel }) {
 
   return (
     <form onSubmit={submit} className="form edit-form" noValidate>
-      <h3>Update member</h3>
+      <h3>{member.inactive ? `Reactivate ${member.name} (${member.id})` : 'Update member'}</h3>
+      {member.inactive && <p className="muted small-text">Choose the package and duration they are continuing with. They keep the same ID and history.</p>}
 
       {errors.length > 0 && (
         <div className="alert error">
@@ -158,7 +159,7 @@ export default function MemberEditForm({ member, members, onSave, onCancel }) {
 
       <div className="form-actions">
         <button type="submit" className="primary" disabled={Boolean(duplicate) || busy}>
-          {busy ? 'Saving…' : changed ? 'Save upgrade' : 'Save changes'}
+          {busy ? 'Saving…' : member.inactive ? 'Reactivate' : changed ? 'Save upgrade' : 'Save changes'}
         </button>
         <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>
       </div>

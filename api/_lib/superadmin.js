@@ -14,11 +14,13 @@ import { storeFor as gymStoreFor } from './userStore.js';
 import { getStore } from './sheets.js';
 import { USERNAME_RULE, validateEmail } from './signup.js';
 import { hashToken } from './resetToken.js';
-import { sendSuperAdminInviteEmail } from './mailer.js';
+import { sendSuperAdminInviteEmail, sendSuperAdminResetEmail } from './mailer.js';
 
 export const SUPER_COOKIE = 'gym_superadmin';
 export const SUPER_SESSION_SECONDS = 12 * 60 * 60; // 12 hours: the owner signs in again each day
 export const INVITE_HOURS = 48; // how long the emailed set-password link works
+export const RESET_MINUTES = 60; // how long a "forgot password" link works
+const RESET_WAIT_MS = 60_000; // one reset email per super admin per minute
 
 const LIMIT = 4; // gym sheets read at the same time
 
@@ -151,6 +153,43 @@ export async function inviteSuperAdmin({ accounts, username, email, baseUrl, res
     throw new InviteError(`The email could not be sent: ${err.message}`);
   }
   return { username: name, email: mail.email, created: !existing };
+}
+
+// ---- forgot password -------------------------------------------------------
+
+const recentResets = new Map(); // username -> when the last reset email was made (per server instance)
+export const clearResetThrottleForTests = () => recentResets.clear();
+
+/**
+ * "Forgot password" for a super admin. Looks the email up and, when it belongs to one, emails a one-time link
+ * (the same /superadmin/set-password page the invitation uses; one use, valid RESET_MINUTES). Returns { sent }.
+ * Nothing it returns or throws for an unknown email differs from a known one, so the answer never says which
+ * addresses are super admins. If the email can't be sent the link is withdrawn. Throws when the sheet or the
+ * mail server can't be reached (that is not about the address).
+ */
+export async function requestSuperReset({ accounts, email, baseUrl, now = Date.now(), send = sendSuperAdminResetEmail }) {
+  const mail = validateEmail(email);
+  if (mail.error) throw new InviteError(mail.error);
+  const base = String(baseUrl || '').trim().replace(/\/+$/, '');
+  if (!/^https?:\/\//i.test(base)) throw new Error('APP_URL is not set, so the link cannot be made.');
+
+  const admin = (await accounts.listSuperAdmins()).find((a) => a.email === mail.email);
+  if (!admin) return { sent: false };
+  for (const [name, at] of recentResets) if (now - at >= RESET_WAIT_MS) recentResets.delete(name);
+  if (recentResets.has(admin.username)) return { sent: false }; // a link was just sent; ignore rapid repeats
+  recentResets.set(admin.username, now);
+
+  const token = randomBytes(32).toString('base64url');
+  await accounts.setSuperInvite(admin.username, hashToken(token), now + RESET_MINUTES * 60_000); // replaces any older link
+  try {
+    const result = await send({ to: admin.email, username: admin.username, link: `${base}/superadmin/set-password?token=${token}`, minutes: RESET_MINUTES });
+    if (!result?.sent) throw new Error('Email is not set up.');
+  } catch (err) {
+    recentResets.delete(admin.username);
+    await accounts.setSuperInvite(admin.username, '', 0).catch(() => {});
+    throw err;
+  }
+  return { sent: true };
 }
 
 // ---- the gyms --------------------------------------------------------------

@@ -98,3 +98,15 @@ export async function sendStaffInviteEmail({ to, name, role, gym, username, link
   const { subject, text, html } = staffInviteEmail({ gymName, name, role, username, link, hours });
   return sendMail({ to, subject, text, html, fromName: gymName });
 }
+
+/** "Reset your password" email for a super admin who forgot it. Returns { sent: boolean }; the link is never logged. */
+export async function sendSuperAdminResetEmail({ to, username, link, minutes }) {
+  if (!to || !link) return { sent: false };
+  const name = escapeHtml(username);
+  return sendMail({
+    to,
+    subject: 'Reset your Super Admin password',
+    text: `Hi ${username},\n\nSomeone asked to reset the Super Admin password for Gym Manager. Open this link within ${minutes} minutes to choose a new one:\n\n${link}\n\nYour username is ${username}. If this wasn't you, ignore this email and your password stays the same.`,
+    html: `<p>Hi ${name},</p><p>Someone asked to reset the <b>Super Admin</b> password for Gym Manager. Use the button below within ${minutes} minutes to choose a new one.</p><p><a href="${escapeHtml(link)}" style="display:inline-block;padding:10px 18px;background:#2563eb;color:#fff;border-radius:6px;text-decoration:none">Reset password</a></p><p>Your username is <b>${name}</b>. If this wasn't you, ignore this email and your password stays the same.</p>`,
+  });
+}

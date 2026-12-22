@@ -14,10 +14,10 @@ import { HEADERS, SHEET_NAME, memberToRow, rowToMember } from '../../src/lib/bac
 import {
   ATTENDANCE_HEADERS, attendanceTitle, checkinKey, checkinToRow, findMemberByPin, howVerified, rowToCheckin,
 } from '../../src/lib/checkins.js';
-import { nextMemberId, normalizePhone, validateMember } from '../../src/lib/members.js';
+import { isValidISODate, nextMemberId, normalizePhone, validateMember } from '../../src/lib/members.js';
 import {
   MONTH_HEADERS, buildMonthRows, compareMonths, monthOf, monthTitle, monthsToCreate, parseMonthTitle,
-  rowAfterUpdate, rowForLeft, rowForNewMember, rowToValues, todayInIndia, uniqueRows, valuesToRow,
+  rowAfterUpdate, rowForLeft, rowForInactive, rowForNewMember, rowForReactivated, rowToValues, todayInIndia, uniqueRows, valuesToRow,
 } from '../../src/lib/monthly.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
@@ -486,7 +486,12 @@ export function createSheetStore(config, fetchImpl = fetch, { today = () => toda
       const after = { ...member, createdAt: current?.createdAt || member.createdAt };
       const warning = await recordMonthly(() => writeMonth(list, [{
         id: member.id,
-        apply: (existingRow) => rowAfterUpdate(existingRow, before, after, currentMonth()),
+        apply: (existingRow) => {
+          if (after.inactive && !before.inactive) return rowForInactive(existingRow, after, currentMonth()); // left the gym
+          if (!after.inactive && before.inactive) return rowForReactivated(existingRow, after, currentMonth()); // came back, same ID
+          if (after.inactive) return null; // fixing details of someone who has left changes no record
+          return rowAfterUpdate(existingRow, before, after, currentMonth());
+        },
       }]));
       return { members: list, ...(warning && { warning }) };
     },
@@ -564,5 +569,7 @@ export function cleanUpdate(raw) {
   const { errors, member } = validateMember(raw || {}, []);
   if (errors.length) return { error: errors[0] };
   if (!ID_RULE.test(String(raw.id))) return { error: 'A member has an invalid id.' };
-  return { member: { ...member, phone: normalizePhone(member.phone), id: String(raw.id) } };
+  const inactive = raw.inactive === true;
+  const since = isValidISODate(raw.inactiveSince) ? raw.inactiveSince : '';
+  return { member: { ...member, phone: normalizePhone(member.phone), id: String(raw.id), inactive, inactiveSince: inactive ? since : '' } };
 }

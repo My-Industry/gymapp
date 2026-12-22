@@ -4,6 +4,8 @@
 //   POST /api/superadmin  { action: 'login',    username, password }  -> { user }
 //   POST /api/superadmin  { action: 'logout' }                        -> { ok: true }
 //   POST /api/superadmin  { action: 'register', username, email, password } -> { user }   (a new gym)
+//   POST /api/superadmin  { action: 'forgot', email } -> { ok: true }   (emails a reset link if the address is a super admin's;
+//        the answer is the same for any address)
 //   POST /api/superadmin  { action: 'set-password', token, password } -> { ok: true }
 //        (the link emailed by `npm run create-superadmin`; one use, expires after 48 hours)
 // Everything except login and set-password needs the owner cookie (see _lib/superadmin.js).
@@ -12,9 +14,10 @@ import { hashPassword, isSecureRequest, normalizeUsername, parseUsers, readBody,
 import { getAccountStore } from './_lib/accounts.js';
 import { validateEmail, validateNewUser } from './_lib/signup.js';
 import {
-  authenticateSuper, createSuperToken, getSuperSession, gymsOverview, readSuperConfig, superCookie,
+  InviteError, authenticateSuper, createSuperToken, getSuperSession, gymsOverview, readSuperConfig, requestSuperReset, superCookie,
 } from './_lib/superadmin.js';
-import { hashToken } from './_lib/resetToken.js';
+import { appBaseUrl, hashToken } from './_lib/resetToken.js';
+import { mailConfigured } from './_lib/mailer.js';
 import { passwordProblem } from '../src/lib/password.js';
 
 const FAIL_DELAY_MS = 500; // slows down password guessing
@@ -54,6 +57,7 @@ export default async function handler(req, res) {
     }
 
     if (body.action === 'set-password') return setPassword(res, accounts, body);
+    if (body.action === 'forgot') return forgot(req, res, accounts, body);
 
     if (body.action === 'logout') {
       res.setHeader('Set-Cookie', superCookie('', { secure, maxAge: 0 }));
@@ -120,5 +124,21 @@ async function setPassword(res, accounts, { token, password }) {
   } catch (err) {
     console.error(err.message);
     return sendJson(res, 503, { error: "Couldn't save the password right now. Please try again in a moment." });
+  }
+}
+
+const FORGOT_OK = { ok: true, message: 'If that email belongs to a super admin, a link to reset the password is on its way. It works for one hour.' };
+
+/** "Forgot password": always the same answer for any valid address, so it can't be used to find out who is a super admin. */
+async function forgot(req, res, accounts, { email }) {
+  if (!accounts) return sendJson(res, 503, { error: "Password reset isn't available on this server yet." });
+  if (!mailConfigured()) return sendJson(res, 503, { error: "Email isn't set up on this server (MAIL_USER and MAIL_APP_PASSWORD), so a reset link can't be sent." });
+  try {
+    await requestSuperReset({ accounts, email, baseUrl: appBaseUrl(process.env, req) });
+    return sendJson(res, 200, FORGOT_OK);
+  } catch (err) {
+    if (err instanceof InviteError) return sendJson(res, 400, { error: err.message });
+    console.error(err.message);
+    return sendJson(res, 503, { error: "Couldn't send the reset link right now. Please try again in a moment." });
   }
 }

@@ -3,6 +3,7 @@ import SuperLogin from './SuperLogin.jsx';
 import SuperHome from './SuperHome.jsx';
 import SuperRegister from './SuperRegister.jsx';
 import SuperSetPassword from './SuperSetPassword.jsx';
+import SuperForgot from './SuperForgot.jsx';
 import { SUPER_PATHS, fetchOwner, ownerLogout, superPage } from '../lib/superadmin.js';
 
 // The owner's console: login, dashboard, register a gym. Pages live under /superadmin/...
@@ -44,8 +45,8 @@ export default function SuperAdminApp() {
 
   // Put the address bar where the person really is (signed out -> login, signed in -> not the login page).
   useEffect(() => {
-    if (owner.status === 'out' && page !== 'login' && page !== 'set-password') go(SUPER_PATHS.login, { replace: true });
-    if (owner.status === 'in' && page === 'login') go(SUPER_PATHS.home, { replace: true });
+    if (owner.status === 'out' && page !== 'login' && page !== 'set-password' && page !== 'forgot') go(SUPER_PATHS.login, { replace: true });
+    if (owner.status === 'in' && (page === 'login' || page === 'forgot')) go(SUPER_PATHS.home, { replace: true });
   }, [owner.status, page, go]);
 
   const signedOut = useCallback((notice = '') => {
@@ -71,16 +72,18 @@ export default function SuperAdminApp() {
       />
     );
   }
+  if (owner.status === 'out' && page === 'forgot') return <SuperForgot onBack={() => go(SUPER_PATHS.login)} />;
   if (owner.status === 'out') {
     return (
       <SuperLogin
+        onForgot={() => go(SUPER_PATHS.forgot)}
         notice={owner.notice}
         success={owner.success}
         onLogin={(user) => { setOwner({ status: 'in', user, notice: '' }); go(SUPER_PATHS.home, { replace: true }); }}
       />
     );
   }
-  if (page === 'login') return null; // the effect above is moving them to the dashboard
+  if (page === 'login' || page === 'forgot') return null; // the effect above is moving them to the dashboard
 
   const Page = page === 'register' ? SuperRegister : SuperHome;
   return (
