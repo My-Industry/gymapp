@@ -29,6 +29,8 @@ const member = (n, extra = {}) => ({
   weightKg: null,
   heightCm: null,
   email: '',
+  inactive: false,
+  inactiveSince: '',
   createdAt: '2026-01-15T10:00:00.000Z',
   ...extra,
 });

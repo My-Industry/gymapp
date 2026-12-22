@@ -15,9 +15,10 @@ export default function EditMember() {
             key={member.id}
             member={member}
             others={members.filter((m) => m.id !== member.id)}
-            submitLabel="Save changes"
+            submitLabel={member.inactive ? 'Reactivate' : 'Save changes'}
             onSubmit={async (details) => {
-              await editMember({ ...member, ...details });
+              // Saving an inactive member brings them back, on the same ID.
+              await editMember({ ...member, ...details, ...(member.inactive && { inactive: false, inactiveSince: '' }) });
               router.back();
             }}
           />

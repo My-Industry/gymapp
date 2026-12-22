@@ -10,20 +10,23 @@
 //   MINOR  new features            1.0.1 -> 1.1.0
 //   MAJOR  big or breaking change  1.1.0 -> 2.0.0
 
-export const VERSION = '2.3.0';
+export const VERSION = '2.2.1';
 
 // Newest first. Shown when someone clicks the version number in the profile menu.
 export const RELEASES = [
   {
-    version: '2.3.0',
-    date: '2026-12-18',
-    title: 'Staff accounts with roles, and notices from management',
+    version: '2.2.1',
+    date: '2026-12-22',
+    title: 'Staff accounts with roles, notices from management, and inactive members',
     notes: [
       'New: add your team. Open the account menu and choose “Staff” (in the mobile app: More, then Staff), enter their name, phone number, email and role, and they get an email with a button to create their own password. You never see or set their password.',
       'Three roles: Manager has full access, like the owner. Trainer can see members’ details only, and cannot change anything. House Keeping only sees the notices from management.',
       'Staff sign in with their username and your gym’s name, like ravi.kumar@irongym. The email tells them exactly what to type. You can change someone’s role, send them a new password link, or remove them at any time, and they are signed out right away.',
       'New: Notices. Owners and Managers post instructions for the team, and everyone on staff can read them. House Keeping sees only this page.',
       'Your staff list and notices are saved in your own Google Sheet, in the “Staff” and “Notices” tabs.',
+      'New: a student who leaves the gym can be marked Inactive (open the member, then “Mark inactive”). They disappear from the main member list and the Home numbers, and you find them under the “Inactive” filter. Their ID and history are kept.',
+      'When they come back, open them and choose “Reactivate membership”, pick the package and duration, and they continue on the same ID. In Monthly records they show as Left for the month they left, and Renewed when they return.',
+      'If a student who left is registered again as a new member, the app recognises them (same phone number, or same name with the same email or date of birth) and asks “Reactivate existing record?”, showing the date they were deactivated, instead of creating a second ID.',
     ],
   },
   {

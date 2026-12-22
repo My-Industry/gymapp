@@ -48,7 +48,7 @@ function Reminder({ member, expired }) {
 function Detail({ member: m }) {
   const { access } = useAuth();
   const readOnly = access !== 'full'; // a Trainer only looks
-  const { removeMember, refresh, refreshing } = useMembers();
+  const { removeMember, editMember, refresh, refreshing } = useMembers();
   const [deleting, setDeleting] = useState(false);
   const today = todayISO();
   const status = memberStatus(m, today);
@@ -73,6 +73,19 @@ function Detail({ member: m }) {
     { text: 'Delete', style: 'destructive', onPress: remove },
   ]);
 
+  const markInactive = async () => {
+    try {
+      await editMember({ ...m, inactive: true, inactiveSince: today });
+    } catch (err) {
+      Popup.alert("Couldn't mark inactive", err.message);
+    }
+  };
+  const confirmInactive = () => Popup.alert(
+    `${m.name} has left the gym?`,
+    `They will be marked Inactive and hidden from the member list. Their ID ${m.id} is kept, and you can reactivate them any time.`,
+    [{ text: 'Cancel', style: 'cancel' }, { text: 'Mark inactive', onPress: markInactive }],
+  );
+
   if (deleting) return <Loader label="Deleting…" />;
 
   return (
@@ -85,7 +98,12 @@ function Detail({ member: m }) {
         <Badge kind={status.key} label={status.label} />
       </View>
 
-      {!readOnly && status.key !== 'active' && <Reminder key={`${m.id}-${m.expiryDate}`} member={m} expired={status.key === 'expired'} />}
+      {m.inactive && (
+        <Alert kind="info">
+          {`Inactive${m.inactiveSince ? ` since ${formatDate(m.inactiveSince)}` : ''}: this member has left the gym. To continue on the same ID (${m.id}), choose Reactivate membership.`}
+        </Alert>
+      )}
+      {!readOnly && (status.key === 'expiring' || status.key === 'expired') && <Reminder key={`${m.id}-${m.expiryDate}`} member={m} expired={status.key === 'expired'} />}
 
       <Card>
         <Facts rows={[
@@ -108,9 +126,13 @@ function Detail({ member: m }) {
 
       {!readOnly && (
         <>
-          <Button title="Upgrade plan / Edit details" icon="create-outline" onPress={() => go('edit')} />
-          <Button title="Update weight & height" icon="fitness-outline" variant="secondary" onPress={() => go('measurements')} />
+          <Button
+            title={m.inactive ? 'Reactivate membership' : 'Upgrade plan / Edit details'}
+            icon={m.inactive ? 'refresh-outline' : 'create-outline'} onPress={() => go('edit')}
+          />
+          {!m.inactive && <Button title="Update weight & height" icon="fitness-outline" variant="secondary" onPress={() => go('measurements')} />}
           <Button title="History" icon="time-outline" variant="secondary" onPress={() => go('history')} />
+          {!m.inactive && <Button title="Mark inactive" icon="exit-outline" variant="secondary" onPress={confirmInactive} />}
           <Button title="Delete member" icon="trash-outline" variant="danger" onPress={confirmDelete} />
         </>
       )}

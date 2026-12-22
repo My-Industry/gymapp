@@ -31,5 +31,6 @@ export const badgeColors = {
   upgraded: ['#f1e8fb', '#6b32b0'],
   existing: [colors.neutralBg, colors.muted],
   left: [colors.badBg, colors.bad],
+  inactive: [colors.neutralBg, colors.muted],
   soon: [colors.accentSoft, colors.accent],
 };

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { Switch, Text, View, StyleSheet } from 'react-native';
 import {
-  DEFAULT_PACKAGE, PACKAGES, PACKAGE_NAMES, PLAN_NAMES, ageFromDob, calculateExpiry, findByPhone,
+  DEFAULT_PACKAGE, PACKAGES, PACKAGE_NAMES, PLAN_NAMES, ageFromDob, calculateExpiry, findByPhone, findReturningMember,
   formatDate, formatPhone, isValidISODate, normalizeEmail, normalizePhone, planFromFee, suggestedFee,
   todayISO, validateMember,
 } from '@lib/members.js';
@@ -33,7 +33,7 @@ const formFor = (m) => ({
   gymPackage: m.gymPackage || DEFAULT_PACKAGE,
   plan: m.plan,
   fee: String(m.fee),
-  startDate: m.startDate,
+  startDate: m.inactive ? todayISO() : m.startDate, // coming back: the new plan starts today
   dateOfBirth: m.dateOfBirth || '',
   weightKg: m.weightKg == null ? '' : String(m.weightKg),
   heightCm: m.heightCm == null ? '' : String(m.heightCm),
@@ -43,8 +43,10 @@ const formFor = (m) => ({
 /**
  * `member` (optional) is the one being edited. `others` are the other members, for the duplicate
  * phone check. `onSubmit` gets the cleaned details and may throw an error to show.
+ * `onReturning(inactiveMember, details)` (registration only): called instead of onSubmit when the details match
+ * a student who left, so the screen can offer to reactivate that record.
  */
-export default function MemberForm({ member, others, submitLabel, onSubmit }) {
+export default function MemberForm({ member, others, submitLabel, onSubmit, onReturning }) {
   const [form, setForm] = useState(() => (member ? formFor(member) : emptyForm()));
   const [feeEdited, setFeeEdited] = useState(false); // once typed by hand, stop auto-filling
   const [errors, setErrors] = useState([]);
@@ -67,14 +69,17 @@ export default function MemberForm({ member, others, submitLabel, onSubmit }) {
   };
 
   const cleanPhone = normalizePhone(form.phone);
-  const duplicate = cleanPhone ? findByPhone(others, cleanPhone) : null;
+  const sameNumber = cleanPhone ? findByPhone(others, cleanPhone) : null;
+  const duplicate = sameNumber && !(onReturning && sameNumber.inactive) ? sameNumber : null; // an inactive student is offered a Reactivate instead
   const expiry = isValidISODate(form.startDate) ? calculateExpiry(form.startDate, form.plan) : '';
   const standardFee = suggestedFee(form.gymPackage, form.plan);
   const age = ageFromDob(form.dateOfBirth);
 
   const submit = async () => {
-    const result = validateMember(form, others);
+    const back = onReturning ? findReturningMember(others, form) : null;
+    const result = validateMember(form, back ? others.filter((m) => m.id !== back.id) : others);
     if (result.errors.length) { setErrors(result.errors); return; }
+    if (back) { setErrors([]); onReturning(back, result.member); return; }
     setBusy(true);
     setErrors([]);
     try {
@@ -89,6 +94,7 @@ export default function MemberForm({ member, others, submitLabel, onSubmit }) {
   const durations = PLAN_NAMES.includes(form.plan) ? PLAN_NAMES : [...PLAN_NAMES, form.plan];
   const phoneHint = !form.phone ? ''
     : duplicate ? `Already registered to ${duplicate.name} (${duplicate.id})`
+      : sameNumber ? `${sameNumber.name} (${sameNumber.id}) is inactive. You will be asked to reactivate them`
       : cleanPhone ? `Will be saved as ${formatPhone(cleanPhone)}` : 'Enter a 10-digit mobile number';
 
   return (

@@ -11,7 +11,15 @@ React (Vite) app for registering gym members. Runs entirely in the browser; no s
 - The Import from Excel page was removed in 1.0.0 (the import rules in `src/lib/members.js` are still there, with tests)
 - WhatsApp consent checkbox
 - Optional date of birth, weight (kg) and height (cm) per member; the app works out the BMI (WHO groups: Underweight, Normal, Overweight, Obese) and shows it on the member's detail card. They are stored in the last three columns of the `Members` sheet (Date of Birth, Weight (kg), Height (cm)). **Update weight & height** on the member card saves the new values into the current month's record (two extra columns at the end of each month tab), and the member's History page shows how they change month by month.
-- Member list with search and Active / Expiring (≤7 days) / Expired status
+- Member list with search and Active / Expiring (≤7 days) / Expired / Inactive status
+- **Inactive members:** when a student tells the owner they are leaving, open them and choose **Mark inactive** (web and mobile).
+  The row and the ID stay in the `Members` sheet with `Status = Inactive` and `Inactive Since` (the last two columns), they
+  drop out of the main list, Home numbers, reminders and new monthly tabs, and the current month's record is tagged **Left**.
+  Nothing is deleted. To bring them back, open them under the **Inactive** filter and choose **Reactivate membership**: they pick a
+  package and duration (the new plan starts today) and continue on the **same ID**; the month's record is tagged **Renewed**.
+  If someone registers them again on the **Register a member** form, the app tallies the form against inactive members (same phone,
+  or same name plus the same email or date of birth) and shows a popup, **Reactivate existing record?**, with the date they were
+  deactivated. **Reactivate** puts the typed plan on the old ID (blank optional fields keep their old values); **Cancel** goes back to the form.
 
 ## Run locally
 ```bash
@@ -31,7 +39,10 @@ npm run create-superadmin boss boss@example.com
 This adds them to the **Super Admins** tab of the accounts sheet (created automatically) and emails a one-time link
 (valid 48 hours) to `/superadmin/set-password`, where they choose their password. Needs `GOOGLE_SHEET_ID_server`,
 `AUTH_SECRET` and the `MAIL_*` settings. The link points to `APP_URL`; when that isn't set it uses `http://localhost:5173` (works only on your own computer while `npm run dev` is running), so set `APP_URL` to your live address when inviting someone else.
-- Already a super admin and forgot the password? Run the node form above with `--resend`.
+- **Forgot the password?** On `/superadmin/login` click **Forgot password?**, type the email on file, and a one-hour link to
+  `/superadmin/set-password` is emailed (one use; asking again replaces the earlier link; at most one email a minute). The page
+  answers the same for any address, so it can't be used to find out who is a super admin. Needs the `MAIL_*` settings and `APP_URL`.
+  (The command line still works too: run the node form above with `--resend`.)
 - To remove a super admin, delete their row from the Super Admins tab; they are signed out within about 30 seconds.
 - The script uses whatever sheet `.env.local` points to. To create one for the live site, use the live settings.
 

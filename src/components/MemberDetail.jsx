@@ -25,6 +25,11 @@ export default function MemberDetail({ member, members, backLabel, onBack, onDel
       onBack();
     }
   };
+  const markInactive = async () => {
+    if (!window.confirm(`${m.name} has left the gym? They will be marked Inactive and hidden from the member list. Their ID ${m.id} is kept, and you can reactivate them any time.`)) return;
+    await onUpdate({ ...member, inactive: true, inactiveSince: today });
+    setJustSaved(true);
+  };
   const save = async (updated) => {
     await onUpdate(updated);
     setEditing(false);
@@ -44,6 +49,11 @@ export default function MemberDetail({ member, members, backLabel, onBack, onDel
       </div>
 
       {justSaved && !editing && !measuring && <div className="alert success">Changes saved.</div>}
+      {m.inactive && !editing && !measuring && (
+        <div className="alert info">
+          Inactive{m.inactiveSince ? ` since ${formatDate(m.inactiveSince)}` : ''}: this member has left the gym. To continue on the same ID ({m.id}), choose <b>Reactivate membership</b>.
+        </div>
+      )}
 
       {editing ? (
         <MemberEditForm member={member} members={members} onSave={save} onCancel={() => setEditing(false)} />
@@ -51,7 +61,7 @@ export default function MemberDetail({ member, members, backLabel, onBack, onDel
         <MeasurementsForm member={member} onSave={save} onCancel={() => setMeasuring(false)} />
       ) : (
         <>
-          {!readOnly && m.status.key !== 'active' && <ExpiryReminder key={`${m.id}-${m.expiryDate}`} member={m} gymName={gymName} />}
+          {!readOnly && (m.status.key === 'expiring' || m.status.key === 'expired') && <ExpiryReminder key={`${m.id}-${m.expiryDate}`} member={m} gymName={gymName} />}
 
           <dl className="facts">
             <dt>Phone</dt><dd className="mono">{formatPhone(m.phone)}</dd>
@@ -78,12 +88,15 @@ export default function MemberDetail({ member, members, backLabel, onBack, onDel
 
           {!readOnly && <div className="form-actions">
             <button className="primary" onClick={() => { setEditing(true); setJustSaved(false); }}>
-              Upgrade plan / Edit details
+              {m.inactive ? 'Reactivate membership' : 'Upgrade plan / Edit details'}
             </button>
-            <button className="secondary" onClick={() => { setMeasuring(true); setJustSaved(false); }}>
-              Update weight &amp; height
-            </button>
+            {!m.inactive && (
+              <button className="secondary" onClick={() => { setMeasuring(true); setJustSaved(false); }}>
+                Update weight &amp; height
+              </button>
+            )}
             <button className="secondary" onClick={() => onShowHistory(m.id)}>History</button>
+            {!m.inactive && <button className="secondary" onClick={markInactive}>Mark inactive</button>}
             <button className="secondary danger-btn" onClick={confirmDelete}>Delete member</button>
           </div>}
         </>

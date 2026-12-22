@@ -2,7 +2,8 @@
 //   /superadmin/login      sign in
 //   /superadmin/home       dashboard: gyms and their students
 //   /superadmin/register   register a new gym
-//   /superadmin/set-password?token=...   the link emailed to a new super admin, to choose their password
+//   /superadmin/forgot-password   asks for an email to send a reset link to
+//   /superadmin/set-password?token=...   the link emailed to a new super admin (or after "forgot password"), to choose their password
 // Matching ignores capital letters, so /Superadmin/Login and /superAdmin/login open the same page.
 
 export const SUPER_ROOT = '/superadmin';
@@ -11,6 +12,7 @@ export const SUPER_PATHS = {
   home: `${SUPER_ROOT}/home`,
   register: `${SUPER_ROOT}/register`,
   setPassword: `${SUPER_ROOT}/set-password`,
+  forgot: `${SUPER_ROOT}/forgot-password`,
 };
 
 const clean = (pathname) => String(pathname || '').toLowerCase().replace(/\/+$/, '');
@@ -21,12 +23,13 @@ export function isSuperAdminPath(pathname) {
   return p === SUPER_ROOT || p.startsWith(`${SUPER_ROOT}/`);
 }
 
-/** 'login' | 'register' | 'set-password' | 'home'. /superadmin and unknown pages open the dashboard (or the login, when signed out). */
+/** 'login' | 'register' | 'set-password' | 'forgot' | 'home'. /superadmin and unknown pages open the dashboard (or the login, when signed out). */
 export function superPage(pathname) {
   const p = clean(pathname);
   if (p === SUPER_PATHS.login) return 'login';
   if (p === SUPER_PATHS.register) return 'register';
   if (p === SUPER_PATHS.setPassword) return 'set-password';
+  if (p === SUPER_PATHS.forgot) return 'forgot';
   return 'home';
 }
 
@@ -71,6 +74,16 @@ export async function setOwnerPassword(token, password) {
   try {
     const { status, data } = await post({ action: 'set-password', token, password });
     return status === 200 ? { ok: true } : { error: data.error || 'Could not save the password. Please try again.' };
+  } catch {
+    return offline;
+  }
+}
+
+/** { message } or { error }. Asks for a reset link; the answer is the same whether or not the email is a super admin's. */
+export async function forgotOwnerPassword(email) {
+  try {
+    const { status, data } = await post({ action: 'forgot', email });
+    return status === 200 ? { message: data.message } : { error: data.error || 'Could not send the reset link. Please try again.' };
   } catch {
     return offline;
   }

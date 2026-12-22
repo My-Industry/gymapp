@@ -1,6 +1,6 @@
 {
   "name": "gym-manager-mobile",
-  "version": "2.3.0",
+  "version": "2.2.1",
   "main": "expo-router/entry",
   "dependencies": {
     "@react-native-community/datetimepicker": "9.2.1",

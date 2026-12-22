@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ownerLogin } from '../lib/superadmin.js';
 
-export default function SuperLogin({ onLogin, notice = '', success = '' }) {
+export default function SuperLogin({ onLogin, onForgot, notice = '', success = '' }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -55,6 +55,7 @@ export default function SuperLogin({ onLogin, notice = '', success = '' }) {
             required
           />
         </label>
+        <button type="button" className="link forgot-link" onClick={onForgot}>Forgot password?</button>
         <button type="submit" className="primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
     </div>

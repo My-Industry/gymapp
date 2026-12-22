@@ -162,7 +162,7 @@ export function buildMonthRows(month, members, prevRows = null) {
 
   const key = (iso) => String(iso || '').slice(0, 7);
   for (const m of members) {
-    if (!overlaps(m, bounds)) continue;
+    if (m.inactive || !overlaps(m, bounds)) continue; // someone who left isn't listed in new months
     const registeredNow = key(m.createdAt) === key(bounds.start);
     const firstSeen = prevRows !== null && !prevIds.has(m.id) && startsIn(m, bounds);
     let tag = TAGS.EXISTING;
@@ -233,6 +233,27 @@ export function rowForLeft(row, member, month) {
   const bounds = monthBounds(month);
   const base = row || rowFromMember(member, bounds, TAGS.LEFT, 0);
   return { ...base, tag: TAGS.LEFT, status: 'Left' };
+}
+
+/**
+ * The row for a member just marked Inactive: this month's row tagged Left. A brand-new month tab leaves
+ * inactive members out, so the row may not exist yet; it is made if their plan touches the month, else nothing.
+ */
+export function rowForInactive(row, member, month) {
+  const bounds = monthBounds(month);
+  const base = row || (overlaps(member, bounds) ? rowFromMember(member, bounds, TAGS.LEFT, startsIn(member, bounds) ? member.fee : 0) : null);
+  return base && { ...base, tag: TAGS.LEFT, status: 'Left' };
+}
+
+/**
+ * The row after a member who had left (Inactive) continues on the same ID with a new plan: Renewed, and what they
+ * pay now is added to anything already paid this month (e.g. they left and came back in the same month).
+ */
+export function rowForReactivated(row, member, month) {
+  const bounds = monthBounds(month);
+  if (!row && !overlaps(member, bounds)) return null;
+  const paid = row?.fee || 0;
+  return rowFromMember(member, bounds, TAGS.RENEWED, paid + (startsIn(member, bounds) ? member.fee : 0));
 }
 
 /**

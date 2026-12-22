@@ -26,8 +26,9 @@ export default function Members() {
     [members, today],
   );
   const counts = {
-    all: listed.length,
-    active: listed.filter((m) => m.status.key !== 'expired').length,
+    all: listed.filter((m) => m.status.key !== 'inactive').length,
+    active: listed.filter((m) => m.status.key !== 'expired' && m.status.key !== 'inactive').length,
+    inactive: listed.filter((m) => m.status.key === 'inactive').length,
     expiring: listed.filter((m) => m.status.key === 'expiring').length,
     expired: listed.filter((m) => m.status.key === 'expired').length,
   };
@@ -45,7 +46,7 @@ export default function Members() {
 
   const setFilter = (field) => (value) => setFilters((f) => ({ ...f, [field]: value }));
   const filtered = Object.keys(NO_FILTERS).some((k) => filters[k] !== 'all');
-  const hidden = members.length - listed.length;
+  const hidden = members.length - listed.length; // plans that ran out in an earlier month
 
   const header = (
     <View style={own.header}>
@@ -71,6 +72,7 @@ export default function Members() {
           { value: 'active', label: `Active (${counts.active})` },
           { value: 'expiring', label: `Expiring (${counts.expiring})` },
           { value: 'expired', label: `Expired (${counts.expired})` },
+          { value: 'inactive', label: `Inactive (${counts.inactive})` },
         ]}
       />
       {moreFilters && (

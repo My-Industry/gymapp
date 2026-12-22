@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import BodyStatsFields from './BodyStatsFields.jsx';
 import {
   PLAN_NAMES, PACKAGES, PACKAGE_NAMES, DEFAULT_PACKAGE, suggestedFee, planFromFee, createMember, normalizeEmail, normalizePhone,
-  formatPhone, findByPhone, calculateExpiry, formatDate, isValidISODate, todayISO,
+  formatPhone, findByPhone, findReturningMember, reactivatedMember, validateMember, calculateExpiry, formatDate, isValidISODate, todayISO,
 } from '../lib/members.js';
 
 const emptyForm = () => ({
@@ -21,12 +21,13 @@ const emptyForm = () => ({
 
 const inr = new Intl.NumberFormat('en-IN');
 
-export default function MemberForm({ members, onAdd, onHome }) {
+export default function MemberForm({ members, onAdd, onReactivate, onHome }) {
   const nameRef = useRef(null);
   const [form, setForm] = useState(emptyForm);
   const [feeEdited, setFeeEdited] = useState(false); // once typed by hand, stop auto-filling
   const [errors, setErrors] = useState([]);
   const [saved, setSaved] = useState(null);
+  const [returning, setReturning] = useState(null); // { member, details }: an inactive student who looks like this person
 
   const set = (field) => (e) => {
     const value = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
@@ -50,7 +51,8 @@ export default function MemberForm({ members, onAdd, onHome }) {
 
   const cleanEmail = normalizeEmail(form.email);
   const cleanPhone = normalizePhone(form.phone);
-  const duplicate = cleanPhone ? findByPhone(members, cleanPhone) : null;
+  const sameNumber = cleanPhone ? findByPhone(members, cleanPhone) : null;
+  const duplicate = sameNumber && !sameNumber.inactive ? sameNumber : null; // an inactive student with this number is offered a Reactivate instead
   const expiry = useMemo(
     () => (isValidISODate(form.startDate) ? calculateExpiry(form.startDate, form.plan) : null),
     [form.startDate, form.plan],
@@ -60,6 +62,14 @@ export default function MemberForm({ members, onAdd, onHome }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    // Someone who left and is back: don't make a second record, offer to reactivate the old one.
+    const back = findReturningMember(members, form);
+    if (back) {
+      const checked = validateMember(form, members.filter((m) => m.id !== back.id));
+      if (checked.errors.length) { setErrors(checked.errors); return; }
+      setReturning({ member: back, details: checked.member });
+      return;
+    }
     const result = createMember(form, members);
     if (result.errors.length) {
       setErrors(result.errors);
@@ -86,17 +96,57 @@ export default function MemberForm({ members, onAdd, onHome }) {
     setTimeout(() => nameRef.current?.focus(), 0);
   };
 
+  const reactivate = async () => {
+    const { member, details } = returning;
+    setBusy(true);
+    try {
+      const updated = reactivatedMember(member, details);
+      await onReactivate(updated);
+      setReturning(null);
+      setSaved({ ...updated, reactivated: true });
+      setForm(emptyForm());
+      setFeeEdited(false);
+    } catch (err) {
+      setReturning(null);
+      setErrors([err.message || "Couldn't reactivate the member. Please try again."]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className="card narrow">
       <h2>Register a member</h2>
+
+      {returning && (
+        <div className="modal-backdrop">
+          <div className="modal success-modal" role="dialog" aria-modal="true" aria-labelledby="returning-title">
+            <h2 id="returning-title">Reactivate existing record?</h2>
+            <p className="muted">
+              <strong>{returning.member.name}</strong> ({returning.member.id}) is already in your records and was
+              deactivated {returning.member.inactiveSince ? <>on <strong>{formatDate(returning.member.inactiveSince)}</strong></> : '(date not recorded)'}.
+            </p>
+            <p className="muted">
+              Reactivate this record to continue on <strong>{returning.member.id}</strong> with the new plan, {returning.details.gymPackage},{' '}
+              {returning.details.plan}, starting {formatDate(returning.details.startDate)}. Their history is kept.
+            </p>
+            <div className="success-actions">
+              <button type="button" className="secondary" onClick={() => setReturning(null)} disabled={busy}>Cancel</button>
+              <button type="button" className="primary" onClick={reactivate} disabled={busy} autoFocus>
+                {busy ? 'Saving…' : `Reactivate ${returning.member.id}`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {saved && (
         <div className="modal-backdrop">
           <div className="modal success-modal" role="dialog" aria-modal="true" aria-labelledby="member-added-title">
             <div className="success-check" aria-hidden>✓</div>
-            <h2 id="member-added-title">Member added</h2>
+            <h2 id="member-added-title">{saved.reactivated ? 'Member reactivated' : 'Member added'}</h2>
             <p className="muted">
-              <strong>{saved.name}</strong> registered as <strong>{saved.id}</strong>. Membership runs until{' '}
+              <strong>{saved.name}</strong> {saved.reactivated ? 'continues as' : 'registered as'} <strong>{saved.id}</strong>. Membership runs until{' '}
               {formatDate(saved.expiryDate)}.
             </p>
             <div className="success-actions">
@@ -125,6 +175,7 @@ export default function MemberForm({ members, onAdd, onHome }) {
             <small className={duplicate ? 'hint bad' : cleanPhone ? 'hint good' : 'hint bad'}>
               {duplicate
                 ? `Already registered to ${duplicate.name} (${duplicate.id})`
+                : sameNumber ? `${sameNumber.name} (${sameNumber.id}) is inactive. You will be asked to reactivate them`
                 : cleanPhone
                   ? `Will be saved as ${formatPhone(cleanPhone)}`
                   : 'Enter a 10-digit mobile number'}

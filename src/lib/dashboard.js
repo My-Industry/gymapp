@@ -32,7 +32,7 @@ function countBy(list, keyOf) {
  */
 export function dashboardStats(members, today = todayISO()) {
   const listed = members
-    .filter((m) => isListedMember(m, today))
+    .filter((m) => !m.inactive && isListedMember(m, today)) // people who left are not counted
     .map((m) => ({ ...m, status: memberStatus(m, today) }));
   const running = listed.filter((m) => m.status.key !== 'expired');
 
@@ -51,6 +51,7 @@ export function dashboardStats(members, today = todayISO()) {
   return {
     counts: {
       listed: listed.length,
+      inactive: members.filter((m) => m.inactive).length,
       active: running.length,
       expiring: listed.filter((m) => m.status.key === 'expiring').length,
       expired: listed.filter((m) => m.status.key === 'expired').length,
