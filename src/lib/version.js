@@ -10,10 +10,24 @@
 //   MINOR  new features            1.0.1 -> 1.1.0
 //   MAJOR  big or breaking change  1.1.0 -> 2.0.0
 
-export const VERSION = '2.3.0';
+export const VERSION = '2.3.1';
 
 // Newest first. Shown when someone clicks the version number in the profile menu.
 export const RELEASES = [
+  {
+    version: '2.3.1',
+    date: '2026-12-25',
+    title: 'A new member card, with editing right on the card',
+    notes: [
+      'New look for the member card. The plan, package and fee are at the top, with “Send reminder” and “Renew” close at hand. On a phone, the card has three tabs: Plan, Details and Body stats.',
+      'New: add or change details without leaving the card. Tap “+ Add” next to an empty item, or the pencil to change the phone number, email address, date of birth and WhatsApp agreement, then “Save”. The registration date cannot be changed.',
+      'The member’s age now shows next to the date of birth.',
+      'New: change weight and height with the pencil on “Body stats”. Height can be typed in cm or in feet: switch to ft and type 5.9 (or 5\'9) for 5 ft 9 in. The BMI updates as you type.',
+      'New: tap the photo circle to choose a picture of the member. For now the picture is only shown while the card is open. It is not saved.',
+      'Fixed: on iPhone, the calendar for picking a date in the mobile app is now easy to read.',
+      'In the mobile app, you need the latest version to see these.',
+    ],
+  },
   {
     version: '2.3.0',
     date: '2026-12-24',
