@@ -10,10 +10,23 @@
 //   MINOR  new features            1.0.1 -> 1.1.0
 //   MAJOR  big or breaking change  1.1.0 -> 2.0.0
 
-export const VERSION = '2.2.1';
+export const VERSION = '2.3.0';
 
 // Newest first. Shown when someone clicks the version number in the profile menu.
 export const RELEASES = [
+  {
+    version: '2.3.0',
+    date: '2026-12-24',
+    title: 'Text messages to members, sent automatically or with one click',
+    notes: [
+      'New: send text messages (SMS) automatically. On the website, open Settings, then “Text message (SMS)”, and under “Send automatically” choose the day before a plan expires, every day after it has expired, or both.',
+      'Automatic messages go out once a day at about 10 am (India time). The daily message stops after 7 days unless you choose another number (up to 90). Inactive members are left out, and nobody gets more than one automatic message a day.',
+      'New: a “Send SMS” button under “Reminder” on the card of a member whose plan has expired or expires within 7 days.',
+      'Write your own messages in Settings, one for expired plans and one for plans expiring soon. {name}, {gym}, {date} and {id} are filled in for each member, with a preview before you save.',
+      'Messages are sent from an Android phone’s SIM using the httpSMS app, and your mobile plan’s SMS charges apply. It has to be set up on the server first, and automatic sending works for one gym.',
+      'The website now uses the whole width of your screen.',
+    ],
+  },
   {
     version: '2.2.1',
     date: '2026-12-22',
