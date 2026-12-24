@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatDate, isValidISODate } from '@lib/members.js';
 import { Button, Hint, Label, LinkButton, styles as ui } from '@/components/ui';
 import { colors } from '@/theme';
@@ -17,9 +18,11 @@ const toISO = (date) => [
   String(date.getDate()).padStart(2, '0'),
 ].join('-');
 
-export default function DateField({ label, optional, value, onChange, maximumDate, startAt, hint }) {
+// `compact` is only the box, for use inside a row that already has its label.
+export default function DateField({ label, optional, value, onChange, maximumDate, startAt, hint, compact }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(null); // iOS: the spinner's date until "Done"
+  const insets = useSafeAreaInsets();
 
   const current = isValidISODate(value) ? toDate(value) : toDate(startAt || toISO(new Date()));
   const close = () => { setOpen(false); setDraft(null); };
@@ -32,31 +35,34 @@ export default function DateField({ label, optional, value, onChange, maximumDat
 
   return (
     <View style={ui.field}>
-      <Label optional={optional}>{label}</Label>
+      {!compact && <Label optional={optional}>{label}</Label>}
       <Pressable
-        onPress={() => (open ? close() : setOpen(true))}
+        onPress={() => setOpen(true)}
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value ? formatDate(value) : 'not set'}`}
-        style={[ui.input, own.box]}
+        style={[ui.input, own.box, compact && own.small]}
       >
-        <Text style={[own.value, !value && { color: colors.muted }]}>{value ? formatDate(value) : 'Choose a date'}</Text>
+        <Text style={[own.value, compact && own.smallText, !value && { color: colors.muted }]}>{value ? formatDate(value) : 'Choose a date'}</Text>
         <Ionicons name="calendar-outline" size={20} color={colors.muted} />
       </Pressable>
 
-      {open && (
-        <View>
-          <DateTimePicker
-            mode="date"
-            display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-            value={draft || current}
-            maximumDate={maximumDate}
-            onValueChange={pick}
-            onDismiss={close}
-          />
-          {Platform.OS === 'ios' && (
-            <Button title="Done" variant="secondary" small onPress={() => { onChange(toISO(draft || current)); close(); }} />
-          )}
-        </View>
+      {open && Platform.OS !== 'ios' && ( // Android shows its own calendar dialog
+        <DateTimePicker mode="date" value={current} maximumDate={maximumDate} onValueChange={pick} onDismiss={close} />
+      )}
+      {/* iOS draws the wheels where it is placed, so they get the full width of a panel of their own. */}
+      {Platform.OS === 'ios' && (
+        <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
+          <Pressable style={own.shade} onPress={close} accessibilityLabel="Cancel" />
+          <View style={[own.sheet, { paddingBottom: 12 + insets.bottom }]}>
+            <Text style={own.sheetTitle} accessibilityRole="header">{label}</Text>
+            <DateTimePicker
+              mode="date" display="spinner" themeVariant="light" textColor={colors.text} style={own.wheels}
+              value={draft || current} maximumDate={maximumDate} onValueChange={pick} onDismiss={close}
+            />
+            <Button title="Done" onPress={() => { onChange(toISO(draft || current)); close(); }} />
+            <Button title="Cancel" variant="secondary" onPress={close} />
+          </View>
+        </Modal>
       )}
       {optional && value ? <LinkButton title="Clear date" onPress={() => { close(); onChange(''); }} style={own.clear} /> : null}
       {hint ? <Hint>{hint}</Hint> : null}
@@ -67,5 +73,11 @@ export default function DateField({ label, optional, value, onChange, maximumDat
 const own = StyleSheet.create({
   box: { flex: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   value: { fontSize: 16, color: colors.text },
+  small: { minHeight: 40, paddingHorizontal: 10, borderRadius: 8, gap: 6 },
+  smallText: { fontSize: 14 },
   clear: { alignSelf: 'flex-start' },
+  shade: { flex: 1, backgroundColor: 'rgba(0, 0, 0, 0.45)' },
+  sheet: { backgroundColor: colors.card, paddingHorizontal: 16, paddingTop: 16, gap: 10, borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.text, textAlign: 'center' },
+  wheels: { alignSelf: 'stretch', height: 216 },
 });

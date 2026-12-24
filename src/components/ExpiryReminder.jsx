@@ -4,8 +4,9 @@ import { formatDate, whatsappReminderLink } from '../lib/members.js';
 import WhatsAppIcon from './WhatsAppIcon.jsx';
 import SendSmsButton from './SendSmsButton.jsx';
 
-// Shown on the card of a member whose plan has expired or runs out within 7 days: remind them on WhatsApp or by email.
-export default function ExpiryReminder({ member, gymName }) {
+// Shown on the card of a member whose plan has expired or runs out within 7 days: remind them on WhatsApp, by email or by text message.
+// `compact` is just a "Send reminder" button with the choices in a pop-up (the member card).
+export default function ExpiryReminder({ member, gymName, compact = false, label = 'Send reminder' }) {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState({ status: 'idle', error: '' }); // 'idle' | 'sending' | 'sent' | 'error'
   const link = whatsappReminderLink(member, gymName);
@@ -22,19 +23,22 @@ export default function ExpiryReminder({ member, gymName }) {
   };
 
   return (
-    <div className={`reminder${expired ? ' expired' : ''}`}>
-      <div className="reminder-head">
-        <span>Plan {expired ? 'expired' : 'expires'} on {formatDate(member.expiryDate)}</span>
-        <div className="reminder-actions">
+    <div className={compact ? 'mw-reminder' : `reminder${expired ? ' expired' : ''}`}>
+      {compact ? (
+        <button type="button" className="mw-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+          {label}
+        </button>
+      ) : (
+        <div className="reminder-head">
+          <span>Plan {expired ? 'expired' : 'expires'} on {formatDate(member.expiryDate)}</span>
           <button type="button" className="primary" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
             🔔 Reminder
           </button>
-          <SendSmsButton member={member} />
         </div>
-      </div>
+      )}
 
       {open && (
-        <>
+        <div className={compact ? 'reminder mw-pop' : 'reminder-options'}>
           <div className="form-actions">
             {link && (
               <a className="wa-option" href={link} target="_blank" rel="noopener noreferrer">
@@ -49,11 +53,12 @@ export default function ExpiryReminder({ member, gymName }) {
             >
               {email.status === 'sending' ? 'Sending…' : '✉️ Email'}
             </button>
+            <SendSmsButton member={member} />
           </div>
           {!member.email && <p className="muted">No email saved for this member. Add one with Edit details.</p>}
           {email.status === 'sent' && <div className="alert success" role="status">Email sent successfully</div>}
           {email.status === 'error' && <div className="alert error" role="alert">{email.error}</div>}
-        </>
+        </div>
       )}
     </div>
   );

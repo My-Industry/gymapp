@@ -88,15 +88,15 @@ export async function sendTestSms(id) {
   return call('POST', { id }, '/api/send-sms');
 }
 
-// ---- the SMS messages (Settings), kept in the gym's own sheet ------------------------------
+// ---- the SMS settings (Settings), kept in the gym's own sheet ------------------------------
 
-/** { templates: { expired, expiring } } */
-export async function getSmsTemplates() {
+/** { settings, autoBlocker } */
+export async function getSmsSettings() {
   return call('GET', undefined, '/api/connection?sms=1');
 }
 
-export async function saveSmsTemplates(templates) {
-  return call('POST', templates, '/api/connection?sms=1');
+export async function saveSmsSettings(settings) {
+  return call('POST', settings, '/api/connection?sms=1');
 }
 
 // ---- members saved by the old localStorage version -------------------------

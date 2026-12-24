@@ -86,6 +86,12 @@ export const deleteMember = (id) => call('/api/members', 'DELETE', { id });
 export const loadHistory = () => call('/api/history');
 export const sendReminder = (id) => call('/api/remind', 'POST', { id });
 
+/** The server picks the number and builds the text from Settings. */
+export const sendSms = (id) => call('/api/send-sms', 'POST', { id });
+/** { settings, autoBlocker } */
+export const getSmsSettings = () => call('/api/connection?sms=1');
+export const saveSmsSettings = (settings) => call('/api/connection?sms=1', 'POST', settings);
+
 // ---- the gym's Google Sheet ---------------------------------------------
 
 export const getConnection = () => call('/api/connection');

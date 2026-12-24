@@ -1,7 +1,8 @@
-// Profile, and (for admins) the gym's own Google Sheet.
+// Profile, and (for admins) the gym's own Google Sheet and SMS messages.
 import { useEffect, useState } from 'react';
 import { Alert as Popup } from 'react-native';
 import { router } from 'expo-router';
+import SmsSettings from '@/components/SmsSettings';
 import { Alert, Button, Card, Facts, Field, Hint, LinkButton, Screen } from '@/components/ui';
 import * as api from '@/lib/api';
 import { openLink } from '@/lib/links';
@@ -102,7 +103,12 @@ export default function Settings() {
         <Facts rows={[['Username', user], ['Role', title]]} />
       </Card>
       {isAdmin
-        ? <SheetConnection />
+        ? (
+          <>
+            <SheetConnection />
+            <SmsSettings />
+          </>
+        )
         : <Card><Hint>Only an admin can connect a Google Sheet or change these settings.</Hint></Card>}
     </Screen>
   );

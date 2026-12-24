@@ -73,6 +73,7 @@ export function MembersProvider({ children }) {
   const editMember = useCallback((member) => run(async () => apply(await api.updateMember(member))), [run]);
   const removeMember = useCallback((id) => run(async () => apply(await api.deleteMember(id))), [run]);
   const remind = useCallback((id) => run(() => api.sendReminder(id)), [run]);
+  const sendSms = useCallback((id) => run(() => api.sendSms(id)), [run]);
 
   const loadingHistory = useRef(false);
   const loadHistory = useCallback(async () => {
@@ -91,8 +92,8 @@ export function MembersProvider({ children }) {
 
   const value = useMemo(() => ({
     members, load, refreshing, warning, history, filters,
-    setFilters, refresh, addMember, editMember, removeMember, remind, loadHistory,
-  }), [members, load, refreshing, warning, history, filters, refresh, addMember, editMember, removeMember, remind, loadHistory]);
+    setFilters, refresh, addMember, editMember, removeMember, remind, sendSms, loadHistory,
+  }), [members, load, refreshing, warning, history, filters, refresh, addMember, editMember, removeMember, remind, sendSms, loadHistory]);
 
   return <MembersContext.Provider value={value}>{children}</MembersContext.Provider>;
 }

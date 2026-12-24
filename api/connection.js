@@ -7,7 +7,7 @@
 //
 // The same function also manages the gym's STAFF logins (Vercel's free plan allows only 12 functions, so no new file):
 // ?staff=1 manages the gym's staff, ?notices=1 the notices for them (see _lib/staffApi.js),
-// ?sms=1 the gym's SMS messages (see _lib/sms.js).
+// ?sms=1 the gym's SMS settings (see _lib/sms.js).
 
 import { createPrivateKey } from 'node:crypto';
 import { readBody, sendJson } from './_lib/auth.js';
@@ -17,7 +17,7 @@ import { createGoogleClient, normalizePrivateKey, parseSheetId } from './_lib/sh
 import { getSession } from './_lib/users.js';
 import { manageNotices, manageStaff } from './_lib/staffApi.js';
 import { gymOf } from './_lib/userStore.js';
-import { manageSmsTemplates } from './_lib/sms.js';
+import { manageSmsSettings } from './_lib/sms.js';
 
 const SERVICE_EMAIL = /^[^\s@]+@[^\s@]+\.gserviceaccount\.com$/i;
 
@@ -48,7 +48,7 @@ export default async function handler(req, res) {
   if (query.get('notices')) return manageNotices(req, res, session); // every signed-in person may read them
   if (session.role !== 'admin') return sendJson(res, 403, { error: 'Only an admin can change these settings.' });
 
-  if (query.get('sms')) return manageSmsTemplates(req, res, session); // works without the accounts sheet
+  if (query.get('sms')) return manageSmsSettings(req, res, session); // works without the accounts sheet
 
   const accounts = getAccountStore();
   if (!accounts) {

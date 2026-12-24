@@ -24,6 +24,11 @@
       "expo-router",
       "@react-native-community/datetimepicker",
       "@react-native-vector-icons/ionicons",
+      ["expo-image-picker", {
+        "photosPermission": "Gym Manager shows a member's photograph on their card.",
+        "cameraPermission": false,
+        "microphonePermission": false
+      }],
       ["expo-splash-screen", {
         "image": "./assets/splash-icon.png",
         "imageWidth": 200,

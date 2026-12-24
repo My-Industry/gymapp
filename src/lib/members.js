@@ -260,26 +260,41 @@ export function gymNameFor(username) {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
+/** "expires today", "expires in 5 days", "has expired": `days` is days until expiry, negative once over. */
+export function expiryWhen(days) {
+  if (days < 0) return 'has expired';
+  return days === 0 ? 'expires today' : days === 1 ? 'expires tomorrow' : `expires in ${days} days`;
+}
+
+/**
+ * The fee reminder, one wording for WhatsApp and SMS. `bold`, `clock` and `hands` are WhatsApp's extras; SMS leaves
+ * them out (the stars would show as they are, and an emoji makes the message cost more).
+ */
+export function reminderMessage({ name, gym, when, date, expired }, { bold = '', clock = '', hands = '' } = {}) {
+  return [
+    `Hi ${name},`,
+    '',
+    `Your membership at ${gym} ${bold}${when}${bold} (${date}).${clock}`,
+    '',
+    expired
+      ? 'Renew today to get your access back and stay on track with your fitness goals.'
+      : 'Renew today to keep your access active and stay on track with your fitness goals.',
+    '',
+    `Reply here if you have any questions.${hands}`,
+    '',
+    `Regards ${gym}`,
+  ].join('\n');
+}
+
 /** WhatsApp chat link with the fee reminder already typed (the manager still presses Send), or null. */
 export function whatsappReminderLink(member, gymName, today = todayISO()) {
   const link = whatsappLink(member.phone);
   if (!link) return null;
   const days = daysBetween(today, member.expiryDate);
-  let when = days === 0 ? 'expires today' : days === 1 ? 'expires tomorrow' : `expires in ${days} days`;
-  if (days < 0) when = 'has expired'; // *stars* make the words bold in WhatsApp
-  const message = [
-    `Hi ${member.name},`,
-    '',
-    `Your membership at ${gymName} *${when}* (${formatDate(member.expiryDate)}). ⏰`,
-    '',
-    days < 0
-      ? 'Renew today to get your access back and stay on track with your fitness goals.'
-      : 'Renew today to keep your access active and stay on track with your fitness goals.',
-    '',
-    'Reply here if you have any questions. 🙌',
-    '',
-    `Regards ${gymName}`,
-  ].join('\n');
+  const message = reminderMessage(
+    { name: member.name, gym: gymName, when: expiryWhen(days), date: formatDate(member.expiryDate), expired: days < 0 },
+    { bold: '*', clock: ' ⏰', hands: ' 🙌' },
+  );
   return `${link}?text=${encodeURIComponent(message)}`;
 }
 

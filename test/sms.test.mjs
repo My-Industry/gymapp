@@ -7,7 +7,8 @@ import { COOKIE_NAME, createToken, hashPassword } from '../api/_lib/auth.js';
 import { smsNumber } from '../api/_lib/sms.js';
 import remind from '../api/remind.js';
 import connection from '../api/connection.js';
-import { fillSms, unknownField } from '../src/lib/smsTemplate.js';
+import { DEFAULT_SMS_SETTINGS, autoKind, fillSms, smsParts, smsSummary } from '../src/lib/smsTemplate.js';
+import { whatsappReminderLink } from '../src/lib/members.js';
 import { makeFakeGoogle } from './fakeGoogle.mjs';
 
 const { privateKey } = generateKeyPairSync('rsa', {
@@ -26,6 +27,12 @@ const ENV = {
   AUTH_SECRET: 's'.repeat(40), AUTH_USERS: `owner:${hashPassword('pw')}`, GOOGLE_SHEET_ID_server: '',
   GOOGLE_SERVICE_ACCOUNT_EMAIL: config.email, GOOGLE_PRIVATE_KEY: privateKey, GOOGLE_SHEET_ID: config.sheetId,
 };
+
+const expected = (when, date, renew) => [
+  'Hi Ravi,', '', `Your membership at Iron Gym ${when} (${date}).`, '',
+  `Renew today to ${renew} and stay on track with your fitness goals.`, '',
+  'Reply here if you have any questions.', '', 'Regards Iron Gym', 'Gym app: IronApp',
+].join('\n');
 
 async function post({ body = { id: 'GYM-001' }, method = 'POST', url = '/api/send-sms', signedIn = true } = {}) {
   const res = { setHeader() {}, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } };
@@ -86,30 +93,32 @@ test('/api/send-sms', async (t) => {
   assert.equal(url, 'https://api.httpsms.com/v1/messages/send');
   assert.equal(method, 'POST');
   assert.deepEqual(headers, { 'x-api-key': 'test-key', 'Content-Type': 'application/json', Accept: 'application/json' });
-  assert.deepEqual(JSON.parse(body), { from: '+919000000000', to: '+919876510001', content: 'Hii' });
+  assert.deepEqual(JSON.parse(body), { from: '+919000000000', to: '+919876510001', content: JSON.parse(body).content });
+  assert.match(JSON.parse(body).content, /^Hi Ravi,\n\nYour membership at Owner [a-z0-9 ]+ \(3 Dec 2026\)\./);
 
   assert.equal((await post()).statusCode, 429);
   assert.equal(sent.length, 2);
 
-  // Settings: the saved message is the one that goes out, with the member's details filled in.
+  // Settings: the saved values are the ones that go out.
   const settings = async (method, body) => {
     const res = { setHeader() {}, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } };
     const headers = { cookie: `${COOKIE_NAME}=${createToken('owner', ENV.AUTH_SECRET)}` };
     await connection({ method, url: '/api/connection?sms=1', headers, body }, res);
     return res;
   };
-  assert.deepEqual((await settings('GET')).body.templates, { expired: '', expiring: '', autoBefore: false, autoAfter: false, afterDays: 7 });
-  assert.equal((await settings('POST', { expired: 'Hi {nmae}' })).statusCode, 400);
-  assert.equal((await settings('POST', { expired: 'x'.repeat(301) })).statusCode, 400);
-  const templates = { expired: 'Hi {name}, {gym} {id} ended {date}', expiring: 'Soon, {name}', autoBefore: false, autoAfter: false, afterDays: 7 };
-  assert.deepEqual((await settings('POST', templates)).body.templates, templates);
-  assert.deepEqual((await settings('POST', templates)).body.templates, templates); // saved again, same row
+  assert.deepEqual((await settings('GET')).body.settings, DEFAULT_SMS_SETTINGS);
+  for (const bad of [{ beforeDays: 0 }, { every: 3 }, { afterDays: 91 }, { gymName: 'x'.repeat(41) }]) {
+    assert.equal((await settings('POST', bad)).statusCode, 400, JSON.stringify(bad));
+  }
+  const values = { ...DEFAULT_SMS_SETTINGS, gymName: 'Iron Gym', appName: 'IronApp' };
+  assert.deepEqual((await settings('POST', values)).body.settings, values);
+  assert.deepEqual((await settings('POST', values)).body.settings, values); // saved again, same row
   assert.equal(google.state.tabs.get('SMS Templates').length, 2);
 
   google.state.tabs.get('Members')[1] = memberToRow({ ...member, id: 'GYM-002', phone: '919876510002', expiryDate: '2020-01-05' });
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 61_000 });
   assert.equal((await post({ body: { id: 'GYM-002' } })).statusCode, 200);
-  assert.equal(JSON.parse(sent.at(-1).body).content, 'Hi Ravi, Owner GYM-002 ended 5 Jan 2020');
+  assert.equal(JSON.parse(sent.at(-1).body).content, expected('has expired', '5 Jan 2020', 'get your access back'));
 
   // The daily run.
   const run = async ({ secret = 'cron-secret', query = '' } = {}) => {
@@ -123,33 +132,44 @@ test('/api/send-sms', async (t) => {
   process.env.SMS_AUTO_GYM = 'someone-else';
   assert.equal((await run({ secret: 'wrong' })).statusCode, 401);
   process.env.SMS_AUTO_GYM = 'Owner';
-  assert.equal((await settings('POST', { autoBefore: true })).statusCode, 400, 'never "Hii" automatically');
 
   const who = (n, expiryDate, extra = {}) => memberToRow({ ...member, id: `GYM-00${n}`, phone: `91987651000${n}`, expiryDate, ...extra });
   google.state.tabs.get('Members').splice(1, Infinity,
-    who(1, '2026-12-25'), // tomorrow
+    who(1, '2026-12-26'), // in 2 days
     who(2, '2026-12-23'), // expired yesterday
     who(3, '2026-12-17'), // 7 days ago: last one
+    who(7, '2026-12-25'), // tomorrow: not chosen
     who(4, '2026-12-16'), // 8 days ago: stopped
     who(5, '2026-12-24'), // today
     who(6, '2026-12-23', { inactive: true }),
   );
   assert.match((await run()).body.note, /off/);
-  await settings('POST', { ...templates, autoBefore: true, autoAfter: true });
+  await settings('POST', { ...values, autoBefore: true, autoAfter: true });
 
   const before = sent.length;
   const dry = await run({ query: '&dry=1' });
   assert.deepEqual(dry.body.due.map((d) => [d.id, d.kind]), [['GYM-001', 'expiring'], ['GYM-002', 'expired'], ['GYM-003', 'expired']]);
   assert.equal(sent.length, before);
   assert.deepEqual((await run()).body, { sent: 3, failed: 0, notTried: 0 });
-  assert.equal(JSON.parse(sent[before].body).content, 'Soon, Ravi');
+  assert.equal(JSON.parse(sent[before].body).content, expected('expires in 2 days', '26 Dec 2026', 'keep your access active'));
   assert.deepEqual((await run()).body, { sent: 0, failed: 0, notTried: 0 }, 'a second run the same day sends nothing');
   assert.equal(sent.length, before + 3);
 });
 
-test('templates fill in the member, and empty means "Hii"', () => {
-  assert.equal(fillSms('', { member, gym: 'X' }), 'Hii');
-  assert.equal(fillSms('{name} {name}', { member, gym: 'X' }), 'Ravi Ravi');
-  assert.equal(unknownField('{name} {date}'), null);
-  assert.equal(unknownField('{phone}'), '{phone}');
+test('the SMS says what the WhatsApp reminder says, without stars and emoji', () => {
+  const who = { ...member, phone: '919876510001' };
+  for (const today of ['2026-11-28', '2026-12-02', '2026-12-03', '2026-12-10']) {
+    const daysLeft = Math.round((Date.parse(who.expiryDate) - Date.parse(today)) / 86_400_000);
+    const whatsapp = new URL(whatsappReminderLink(who, 'Powerfit', today)).searchParams.get('text');
+    const sms = fillSms(daysLeft < 0 ? 'expired' : 'expiring', DEFAULT_SMS_SETTINGS, { member: who, gym: 'Powerfit', daysLeft });
+    assert.equal(sms, whatsapp.replace(/\*| ⏰| 🙌/g, ''));
+  }
+  assert.equal(smsParts('a'.repeat(160)), 1);
+  assert.equal(smsParts('a'.repeat(161)), 2);
+});
+
+test('every other day, and the summary on the Settings card', () => {
+  const s = { ...DEFAULT_SMS_SETTINGS, autoBefore: true, autoAfter: true, every: 2 };
+  assert.deepEqual([-1, -2, -3, -7, -9, 2, 1].map((d) => autoKind(d, s)), ['expired', null, 'expired', 'expired', null, 'expiring', null]);
+  assert.deepEqual(smsSummary(s), [['Before expiry', '2 days before'], ['After expiry', 'Every other day, for 7 days']]);
 });

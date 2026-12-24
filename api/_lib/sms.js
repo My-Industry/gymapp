@@ -1,9 +1,9 @@
 // POST /api/send-sms { id } -> { sent: true }
 // Sends a test SMS to one member through httpSMS, which sends it from the owner's own Android phone.
-// The number and the text both come from the gym's own sheet; neither is taken from the request.
+// The number and the values come from the gym's own sheet and the wording is fixed; a send takes neither from the request.
 //
-//   GET  /api/connection?sms=1                          -> { templates: { expired, expiring } }
-//   POST /api/connection?sms=1 { expired, expiring, autoBefore, autoAfter, afterDays } -> same   (admins only; Settings)
+//   GET  /api/connection?sms=1                          -> { settings, autoBlocker }
+//   POST /api/connection?sms=1 { ...settings, see smsTemplate.js }                       -> same   (admins only; Settings)
 //   GET  /api/remind?cron=1        the daily automatic run (vercel.json "crons"); add &dry=1 to only list who would get one
 // Served by api/remind.js (see vercel.json) because Vercel's free plan allows only 12 functions.
 //
@@ -20,9 +20,7 @@ import { gymOf, storeFor } from './userStore.js';
 import { staffStoreFor } from './staff.js';
 import { todayInIndia } from '../../src/lib/monthly.js';
 import { gymNameFor, memberStatus, normalizePhone } from '../../src/lib/members.js';
-import {
-  AFTER_DAYS_DEFAULT, AFTER_DAYS_MAX, SMS_KINDS, SMS_MAX, autoKind, fillSms, unknownField,
-} from '../../src/lib/smsTemplate.js';
+import { autoKind, cleanSmsSettings, fillSms } from '../../src/lib/smsTemplate.js';
 
 const SEND_URL = 'https://api.httpsms.com/v1/messages/send';
 const MAX_PER_RUN = 100; // automatic SMS in one day; Indian SIMs are usually capped around this
@@ -56,37 +54,19 @@ function autoBlocker(gym, env) {
   return '';
 }
 
-/** Reads or saves the gym's two messages. The caller has already checked that this is an admin. */
-export async function manageSmsTemplates(req, res, session) {
+/** Reads or saves the gym's SMS settings. The caller has already checked that this is an admin. */
+export async function manageSmsSettings(req, res, session) {
   const gym = gymOf(session);
   if (req.method !== 'GET' && req.method !== 'POST') {
     res.setHeader('Allow', 'GET, POST');
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
-  const wanted = {};
-  if (req.method === 'POST') {
-    const body = readBody(req);
-    for (const { key, label } of SMS_KINDS) {
-      const text = String(body[key] ?? '').trim();
-      if (text.length > SMS_MAX) return sendJson(res, 400, { error: `"${label}" is longer than ${SMS_MAX} characters.` });
-      const bad = unknownField(text);
-      if (bad) return sendJson(res, 400, { error: `"${label}": ${bad} isn't a field you can use.` });
-      wanted[key] = text;
-    }
-    wanted.autoBefore = body.autoBefore === true;
-    wanted.autoAfter = body.autoAfter === true;
-    wanted.afterDays = Number(body.afterDays ?? AFTER_DAYS_DEFAULT);
-    if (!Number.isInteger(wanted.afterDays) || wanted.afterDays < 1 || wanted.afterDays > AFTER_DAYS_MAX) {
-      return sendJson(res, 400, { error: `Choose between 1 and ${AFTER_DAYS_MAX} days.` });
-    }
-    // Nobody should get the placeholder "Hii" automatically.
-    if (wanted.autoBefore && !wanted.expiring) return sendJson(res, 400, { error: 'Write the "Plan expiring soon" message before sending it automatically.' });
-    if (wanted.autoAfter && !wanted.expired) return sendJson(res, 400, { error: 'Write the "Plan expired" message before sending it automatically.' });
-  }
+  const wanted = req.method === 'POST' ? cleanSmsSettings(readBody(req)) : {};
+  if (wanted.error) return sendJson(res, 400, { error: wanted.error });
   try {
     const store = await staffStoreFor(gym);
-    if (req.method === 'POST') await store.setSmsTemplates(gym, wanted);
-    return sendJson(res, 200, { templates: await store.getSmsTemplates(gym), autoBlocker: autoBlocker(gym, process.env) });
+    if (req.method === 'POST') await store.setSmsSettings(gym, wanted.settings);
+    return sendJson(res, 200, { settings: await store.getSmsSettings(gym), autoBlocker: autoBlocker(gym, process.env) });
   } catch (err) {
     console.error(err.message);
     if (err.code === 'not-configured') return sendJson(res, err.status, { error: err.message });
@@ -122,9 +102,9 @@ export async function sendSms(req, res, session, env = process.env) {
     key = wanted;
     recent.set(key, now);
 
-    const templates = await (await staffStoreFor(gymOf(session))).getSmsTemplates(gymOf(session));
-    const kind = memberStatus(member, todayInIndia()).key === 'expired' ? 'expired' : 'expiring';
-    const content = fillSms(templates[kind], { member, gym: gymNameFor(gymOf(session)) });
+    const settings = await (await staffStoreFor(gymOf(session))).getSmsSettings(gymOf(session));
+    const { key: state, daysLeft } = memberStatus(member, todayInIndia());
+    const content = fillSms(state === 'expired' ? 'expired' : 'expiring', settings, { member, gym: gymNameFor(gymOf(session)), daysLeft });
 
     const reply = await deliver(phone, to, content);
     if (!reply.ok) {
@@ -152,7 +132,7 @@ function fromScheduler(req, env) {
   return Boolean(secret) && given.length === wanted.length && timingSafeEqual(given, wanted);
 }
 
-/** The daily run: "day before expiry" and "daily after expiry" messages for the gym named in SMS_AUTO_GYM. */
+/** The daily run: the "before expiry" and "after expiry" messages for the gym named in SMS_AUTO_GYM. */
 export async function sendAutoSms(req, res, env = process.env) {
   if (!fromScheduler(req, env)) return sendJson(res, 401, { error: 'Not allowed.' });
   const gym = String(env.SMS_AUTO_GYM || '').trim().toLowerCase();
@@ -162,7 +142,7 @@ export async function sendAutoSms(req, res, env = process.env) {
 
   try {
     const store = await staffStoreFor(gym);
-    const settings = await store.getSmsTemplates(gym);
+    const settings = await store.getSmsSettings(gym);
     if (!settings.autoBefore && !settings.autoAfter) return sendJson(res, 200, { sent: 0, note: 'Automatic SMS is off in Settings.' });
 
     const today = todayInIndia();
@@ -172,7 +152,7 @@ export async function sendAutoSms(req, res, env = process.env) {
       if (member.inactive || done.has(member.id)) continue;
       const kind = autoKind(memberStatus(member, today).daysLeft, settings);
       const to = smsNumber(member.phone);
-      if (kind && to && settings[kind]) due.push({ member, kind, to });
+      if (kind && to) due.push({ member, kind, to, daysLeft: memberStatus(member, today).daysLeft });
     }
     const todo = due.slice(0, Math.max(0, MAX_PER_RUN - done.size));
     if (dry) return sendJson(res, 200, { dry: true, due: todo.map(({ member, kind }) => ({ id: member.id, name: member.name, kind })) });
@@ -181,9 +161,9 @@ export async function sendAutoSms(req, res, env = process.env) {
     let sent = 0;
     let failed = 0;
     for (let i = 0; i < todo.length; i += BATCH) {
-      const results = await Promise.all(todo.slice(i, i + BATCH).map(async ({ member, kind, to }) => {
+      const results = await Promise.all(todo.slice(i, i + BATCH).map(async ({ member, kind, to, daysLeft }) => {
         try {
-          const reply = await deliver(phone, to, fillSms(settings[kind], { member, gym: gymNameFor(gym) }));
+          const reply = await deliver(phone, to, fillSms(kind, settings, { member, gym: gymNameFor(gym), daysLeft }));
           if (reply.ok) return member.id;
           console.error(`httpSMS replied ${reply.status} for ${member.id}`);
         } catch (err) {

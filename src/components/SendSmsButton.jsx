@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { sendTestSms } from '../lib/storage.js';
 import { formatPhone } from '../lib/members.js';
 
-// Sends an SMS to the member from the owner's own phone (httpSMS). The server builds the text from Settings.
+// The "Text message" choice under Reminder: an SMS from the owner's own phone (httpSMS). The server builds the text.
 export default function SendSmsButton({ member }) {
   const [sms, setSms] = useState({ status: 'idle', error: '' }); // 'idle' | 'sending' | 'sent' | 'error'
 
@@ -20,7 +20,7 @@ export default function SendSmsButton({ member }) {
   return (
     <>
       <button type="button" className="secondary" onClick={send} disabled={sms.status === 'sending'}>
-        {sms.status === 'sending' ? 'Sending…' : '📱 Send SMS'}
+        {sms.status === 'sending' ? 'Sending…' : '📱 Text message'}
       </button>
       {sms.status === 'sent' && <div className="alert success" role="status">Sent to phone</div>}
       {sms.status === 'error' && <div className="alert error" role="alert">{sms.error}</div>}

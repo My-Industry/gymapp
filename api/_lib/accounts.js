@@ -10,7 +10,8 @@
 //                        (the application owner's console; see superadmin.js and scripts/create-superadmin.mjs)
 //   Staff tab            Username | Password Hash | Name | Created At | Gym | Phone | Email | Role | Invite Token Hash | Invite Expires At
 //   Notices tab          Gym | Created At | Title | Message | By
-//   SMS Templates tab    Gym | Expired Message | Expiring Message | Updated At | Auto Before | Auto After | After Days
+//   SMS Templates tab    Gym | Expired Message | Expiring Message | Updated At | Auto Before | Auto After | After Days |
+//                        Before Days | Every (days) | Gym Name | App Line   (the two Message columns are no longer used)
 //   SMS Log tab          Gym | Date | Member ID      (automatic SMS already sent, so nobody gets two in a day)
 //                        (a gym's own staff logins, notices and SMS texts. NOT in this server sheet: they live in the gym's own
 //                        sheet, see staff.js)
@@ -22,7 +23,7 @@
 // Files/folders starting with "_" inside /api are NOT exposed as endpoints by Vercel.
 
 import { createGoogleClient, readAccountsConfig, SheetsError } from './sheets.js';
-import { AFTER_DAYS_DEFAULT } from '../../src/lib/smsTemplate.js';
+import { DEFAULT_SMS_SETTINGS } from '../../src/lib/smsTemplate.js';
 
 export const ACCOUNT_HEADERS = [
   'Username', 'Password Hash', 'Email', 'Role', 'Created At',
@@ -35,7 +36,10 @@ export const STAFF_HEADERS = [
   'Username', 'Password Hash', 'Name', 'Created At', 'Gym', 'Phone', 'Email', 'Role', 'Invite Token Hash', 'Invite Expires At',
 ];
 export const NOTICE_HEADERS = ['Gym', 'Created At', 'Title', 'Message', 'By'];
-export const SMS_HEADERS = ['Gym', 'Expired Message', 'Expiring Message', 'Updated At', 'Auto Before', 'Auto After', 'After Days'];
+export const SMS_HEADERS = [
+  'Gym', 'Expired Message', 'Expiring Message', 'Updated At', 'Auto Before', 'Auto After', 'After Days',
+  'Before Days', 'Every (days)', 'Gym Name', 'App Line',
+];
 export const SMS_LOG_HEADERS = ['Gym', 'Date', 'Member ID'];
 const SMS_TAB = 'SMS Templates';
 const SMS_LOG_TAB = 'SMS Log';
@@ -530,24 +534,28 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
 
   // ---- the SMS texts of one gym (Settings; the gym's own sheet) ---------------------------------------
 
-  /** { expired, expiring, autoBefore, autoAfter, afterDays }; the texts are '' when the gym has not written one. */
-  async function getSmsTemplates(gym) {
+  /** The gym's settings (see smsTemplate.js), with the defaults where nothing is saved. */
+  async function getSmsSettings(gym) {
     const g = clean(gym).toLowerCase();
-    const found = (await readRows(SMS_TAB, SMS_HEADERS)).find((r) => clean(r.values[0]).toLowerCase() === g);
+    const v = (await readRows(SMS_TAB, SMS_HEADERS)).find((r) => clean(r.values[0]).toLowerCase() === g)?.values || [];
+    const autoBefore = clean(v[4]) === 'Yes';
     return {
-      expired: clean(found?.values[1]),
-      expiring: clean(found?.values[2]),
-      autoBefore: clean(found?.values[4]) === 'Yes',
-      autoAfter: clean(found?.values[5]) === 'Yes',
-      afterDays: Number(found?.values[6]) || AFTER_DAYS_DEFAULT,
+      autoBefore,
+      beforeDays: Number(v[7]) || (autoBefore ? 1 : DEFAULT_SMS_SETTINGS.beforeDays), // older rows meant "the day before"
+      autoAfter: clean(v[5]) === 'Yes',
+      every: Number(v[8]) === 2 ? 2 : 1,
+      afterDays: Number(v[6]) || DEFAULT_SMS_SETTINGS.afterDays,
+      gymName: clean(v[9]),
+      appName: clean(v[10]),
     };
   }
 
-  async function setSmsTemplates(gym, { expired, expiring, autoBefore, autoAfter, afterDays }) {
+  async function setSmsSettings(gym, s) {
     const g = clean(gym).toLowerCase();
     const found = (await readRows(SMS_TAB, SMS_HEADERS)).find((r) => clean(r.values[0]).toLowerCase() === g);
     const values = [
-      g, clean(expired), clean(expiring), new Date(now()).toISOString(), autoBefore ? 'Yes' : '', autoAfter ? 'Yes' : '', afterDays,
+      g, '', '', new Date(now()).toISOString(), s.autoBefore ? 'Yes' : '', s.autoAfter ? 'Yes' : '', s.afterDays,
+      s.beforeDays, s.every, s.gymName, s.appName,
     ];
     if (found) await writeRow(SMS_TAB, SMS_HEADERS, found.row, values);
     else await appendRow(SMS_TAB, SMS_HEADERS, values);
@@ -569,7 +577,7 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
   }
 
   return {
-    getSmsTemplates, setSmsTemplates, smsSentOn, logSms,
+    getSmsSettings, setSmsSettings, smsSentOn, logSms,
     listStaff, findStaff, addStaff, setStaffInvite, findStaffInvite, setStaffPassword, setStaffRole, removeStaff,
     listNotices, addNotice, removeNotice,
     listDevices, findDevice, addDevice, removeDevice, touchDevice,

@@ -4,7 +4,7 @@ import {
 } from '../lib/members.js';
 
 // Height can be typed in feet and inches ("5.9", "5'9", "5 9" all mean 5 ft 9 in); it is stored in cm.
-function feetToCm(text) {
+export function feetToCm(text) {
   const s = String(text).trim().toLowerCase()
     .replace(/\b(feet|foot|ft)\b/g, "'").replace(/\b(inches|inch|in)\b/g, '').replace(/\s+/g, ' ').trim();
   const m = s.match(/^(\d{1,2})\s*(?:[.'’]\s*(\d{1,2})?|\s(\d{1,2}))?\s*["”]?$/);
@@ -15,7 +15,7 @@ function feetToCm(text) {
   return { feet, inches, cm: Math.round((feet * 12 + inches) * 2.54 * 10) / 10 };
 }
 
-function cmToFeetText(cm) {
+export function cmToFeetText(cm) {
   const total = Number(cm) / 2.54;
   if (!(total > 0)) return '';
   let feet = Math.floor(total / 12);

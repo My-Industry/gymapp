@@ -4,6 +4,7 @@ import MemberForm from './components/MemberForm.jsx';
 import MemberList from './components/MemberList.jsx';
 import LiftLoader from './components/LiftLoader.jsx';
 import Settings from './components/Settings.jsx';
+import SmsConfigPage from './components/SmsConfigPage.jsx';
 import ProfileMenu from './components/ProfileMenu.jsx';
 import ReleaseNotes from './components/ReleaseNotes.jsx';
 import GetAppDialog from './components/GetAppDialog.jsx';
@@ -67,7 +68,7 @@ export default function GymApp({ session, onLogout }) {
   const isAdmin = role === 'admin';
   const ready = load.status === 'ready';
   // The load problem banner belongs to the member pages, not to Profile or Connect.
-  const showLoadProblem = access !== 'housekeeping' && !['settings', 'about', 'guide', 'campaigns', 'attendance', 'notices', 'staff'].includes(tab);
+  const showLoadProblem = access !== 'housekeeping' && !['settings', 'about', 'guide', 'campaigns', 'attendance', 'notices', 'staff', 'sms'].includes(tab);
 
   // Changes to the sheet run one at a time so their answers can't arrive out of order.
   const queue = useRef(Promise.resolve());
@@ -376,8 +377,8 @@ export default function GymApp({ session, onLogout }) {
           <Settings
             user={user}
             title={titleOf(session)}
-            gymName={gymName}
             isAdmin={isAdmin}
+            onConfigureSms={() => setTab('sms')}
             backup={backup}
             memberCount={members.length}
             connectOpen={connectOpen}
@@ -386,6 +387,7 @@ export default function GymApp({ session, onLogout }) {
             onHelp={openGuide}
           />
         )}
+        {tab === 'sms' && isAdmin && <SmsConfigPage gymName={gymName} onBack={() => setTab('settings')} onUnauthorized={onLogout} />}
         {tab === 'guide' && (
           <SheetGuidePage
             onBack={() => setTab(guideFrom)}

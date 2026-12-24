@@ -26,7 +26,7 @@ function ProfileCard({ user, title }) {
 }
 
 // The Profile page. Everyone sees their account; admins also manage the Google Sheet here.
-export default function Settings({ user, title, gymName, isAdmin, backup, memberCount, connectOpen = false, onConnectionChange, onUnauthorized, onHelp }) {
+export default function Settings({ user, title, isAdmin, backup, memberCount, connectOpen = false, onConnectionChange, onUnauthorized, onHelp, onConfigureSms }) {
   const { settings, status, error: backupError } = backup;
   const [busy, setBusy] = useState(null); // 'backup' | null
 
@@ -100,7 +100,7 @@ export default function Settings({ user, title, gymName, isAdmin, backup, member
           Disconnecting stops backups and signs this app out of {PROVIDER_NAMES[settings.provider]}. Your backup is not deleted.
         </p>
       </div>
-      <SmsSettings gymName={gymName} onUnauthorized={onUnauthorized} />
+      <SmsSettings onConfigure={onConfigureSms} onUnauthorized={onUnauthorized} />
       </div>
     );
   }
@@ -119,7 +119,7 @@ export default function Settings({ user, title, gymName, isAdmin, backup, member
 
       <GoogleConnect startOpen={connectOpen} onChange={onConnectionChange} onUnauthorized={onUnauthorized} onHelp={onHelp} />
 
-      <SmsSettings gymName={gymName} onUnauthorized={onUnauthorized} />
+      <SmsSettings onConfigure={onConfigureSms} onUnauthorized={onUnauthorized} />
 
       <div className="card narrow coming-soon" aria-disabled="true">
         <div className="card-title">
