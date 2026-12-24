@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import GoogleConnect from './GoogleConnect.jsx';
+import SmsSettings from './SmsSettings.jsx';
 
 const PROVIDER_NAMES = { google: 'Google Sheets', microsoft: 'OneDrive (Excel)' };
 
@@ -25,7 +26,7 @@ function ProfileCard({ user, title }) {
 }
 
 // The Profile page. Everyone sees their account; admins also manage the Google Sheet here.
-export default function Settings({ user, title, isAdmin, backup, memberCount, connectOpen = false, onConnectionChange, onUnauthorized, onHelp }) {
+export default function Settings({ user, title, gymName, isAdmin, backup, memberCount, connectOpen = false, onConnectionChange, onUnauthorized, onHelp }) {
   const { settings, status, error: backupError } = backup;
   const [busy, setBusy] = useState(null); // 'backup' | null
 
@@ -99,6 +100,7 @@ export default function Settings({ user, title, isAdmin, backup, memberCount, co
           Disconnecting stops backups and signs this app out of {PROVIDER_NAMES[settings.provider]}. Your backup is not deleted.
         </p>
       </div>
+      <SmsSettings gymName={gymName} onUnauthorized={onUnauthorized} />
       </div>
     );
   }
@@ -116,6 +118,8 @@ export default function Settings({ user, title, isAdmin, backup, memberCount, co
       </div>
 
       <GoogleConnect startOpen={connectOpen} onChange={onConnectionChange} onUnauthorized={onUnauthorized} onHelp={onHelp} />
+
+      <SmsSettings gymName={gymName} onUnauthorized={onUnauthorized} />
 
       <div className="card narrow coming-soon" aria-disabled="true">
         <div className="card-title">

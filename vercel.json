@@ -1,6 +1,9 @@
 {
+  "crons": [{ "path": "/api/remind?cron=1", "schedule": "30 4 * * *" }],
+  "functions": { "api/remind.js": { "maxDuration": 60 } },
   "rewrites": [
     { "source": "/iclock/:name", "destination": "/api/door?machine=:name" },
+    { "source": "/api/send-sms", "destination": "/api/remind?sms=1" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

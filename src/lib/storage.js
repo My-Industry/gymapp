@@ -83,6 +83,22 @@ export async function sendReminder(id) {
   return call('POST', { id }, '/api/remind');
 }
 
+/** Sends the SMS to one member (the server picks the number and the text). Returns { sent: true }. */
+export async function sendTestSms(id) {
+  return call('POST', { id }, '/api/send-sms');
+}
+
+// ---- the SMS messages (Settings), kept in the gym's own sheet ------------------------------
+
+/** { templates: { expired, expiring } } */
+export async function getSmsTemplates() {
+  return call('GET', undefined, '/api/connection?sms=1');
+}
+
+export async function saveSmsTemplates(templates) {
+  return call('POST', templates, '/api/connection?sms=1');
+}
+
 // ---- members saved by the old localStorage version -------------------------
 
 const LEGACY_KEY = 'gym-manager.members.v1';

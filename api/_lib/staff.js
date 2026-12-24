@@ -68,7 +68,7 @@ export async function staffStoreFor(gym, env = process.env) {
     config = readSheetConfig(env);
     if (!config.ok) {
       throw new SheetsError('not-configured',
-        'No Google Sheet is connected yet. Connect your Google Sheet in Profile before adding staff.', 503);
+        'No Google Sheet is connected yet. Connect your Google Sheet in Profile first.', 503);
     }
     fingerprint = `default|${config.email}|${config.sheetId}|${config.key.length}`;
   }

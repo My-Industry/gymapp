@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { sendReminder } from '../lib/storage.js';
 import { formatDate, whatsappReminderLink } from '../lib/members.js';
 import WhatsAppIcon from './WhatsAppIcon.jsx';
+import SendSmsButton from './SendSmsButton.jsx';
 
 // Shown on the card of a member whose plan has expired or runs out within 7 days: remind them on WhatsApp or by email.
 export default function ExpiryReminder({ member, gymName }) {
@@ -24,9 +25,12 @@ export default function ExpiryReminder({ member, gymName }) {
     <div className={`reminder${expired ? ' expired' : ''}`}>
       <div className="reminder-head">
         <span>Plan {expired ? 'expired' : 'expires'} on {formatDate(member.expiryDate)}</span>
-        <button type="button" className="primary" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          🔔 Reminder
-        </button>
+        <div className="reminder-actions">
+          <button type="button" className="primary" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+            🔔 Reminder
+          </button>
+          <SendSmsButton member={member} />
+        </div>
       </div>
 
       {open && (

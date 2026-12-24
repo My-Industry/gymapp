@@ -21,6 +21,8 @@ function apiDevServer() {
         const machine = /^\/iclock\/([a-z]+)(?:\?(.*))?$/.exec(req.url || '');
         if (machine) req.url = `/api/door?machine=${machine[1]}${machine[2] ? `&${machine[2]}` : ''}`;
         if (!(req.url || '').startsWith('/api/')) return next();
+        // Same rewrite as vercel.json: the test SMS is served by the reminder function.
+        if (req.url === '/api/send-sms') req.url = '/api/remind?sms=1';
 
         // Same helpers Vercel adds to the response.
         res.status = (code) => { res.statusCode = code; return res; };

@@ -1,6 +1,9 @@
 // POST /api/remind { id } -> { sent: true }
 // Emails a member that their plan has expired or runs out within 7 days. Needs a signed-in session. The address and
 // details come from the gym's own sheet, never from the request, and the username is the gym's name.
+//
+// The same function also serves POST /api/send-sms (see _lib/sms.js and vercel.json), so no new file is needed,
+// and GET /api/remind?cron=1, the daily automatic SMS run.
 
 import { readBody, sendJson } from './_lib/auth.js';
 import { getSession } from './_lib/users.js';
@@ -8,6 +11,7 @@ import { SheetsError } from './_lib/sheets.js';
 import { gymOf, storeFor } from './_lib/userStore.js';
 import { hasFullAccess } from './_lib/staff.js';
 import { mailConfigured, sendReminderEmail } from './_lib/mailer.js';
+import { sendAutoSms, sendSms } from './_lib/sms.js';
 import { todayInIndia } from '../src/lib/monthly.js';
 import { memberStatus, normalizeEmail } from '../src/lib/members.js';
 
@@ -15,6 +19,9 @@ const REPEAT_WAIT_MS = 60_000; // one reminder per member per minute
 const recent = new Map(); // "user|email" -> when it was sent (per server instance)
 
 export default async function handler(req, res) {
+  const url = new URL(req.url || '/', 'http://localhost');
+  if (url.searchParams.get('cron')) return sendAutoSms(req, res); // the scheduler has no session, only CRON_SECRET
+
   const session = await getSession(req);
   if (!session) return sendJson(res, 401, { error: 'Please sign in again.' });
   if (!hasFullAccess(session)) return sendJson(res, 403, { error: "Your role doesn't allow this." });
@@ -22,6 +29,8 @@ export default async function handler(req, res) {
     res.setHeader('Allow', 'POST');
     return sendJson(res, 405, { error: 'Method not allowed' });
   }
+
+  if (url.pathname === '/api/send-sms' || url.searchParams.get('sms')) return sendSms(req, res, session);
 
   const id = String(readBody(req).id || '').trim();
   if (!id) return sendJson(res, 400, { error: 'Missing member id.' });

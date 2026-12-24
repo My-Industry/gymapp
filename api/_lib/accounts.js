@@ -10,7 +10,9 @@
 //                        (the application owner's console; see superadmin.js and scripts/create-superadmin.mjs)
 //   Staff tab            Username | Password Hash | Name | Created At | Gym | Phone | Email | Role | Invite Token Hash | Invite Expires At
 //   Notices tab          Gym | Created At | Title | Message | By
-//                        (a gym's own staff logins and notices. NOT in this server sheet: they live in the gym's own
+//   SMS Templates tab    Gym | Expired Message | Expiring Message | Updated At | Auto Before | Auto After | After Days
+//   SMS Log tab          Gym | Date | Member ID      (automatic SMS already sent, so nobody gets two in a day)
+//                        (a gym's own staff logins, notices and SMS texts. NOT in this server sheet: they live in the gym's own
 //                        sheet, see staff.js)
 //
 // The last three Accounts columns are a gym's own Google connection (see api/connection.js).
@@ -20,6 +22,7 @@
 // Files/folders starting with "_" inside /api are NOT exposed as endpoints by Vercel.
 
 import { createGoogleClient, readAccountsConfig, SheetsError } from './sheets.js';
+import { AFTER_DAYS_DEFAULT } from '../../src/lib/smsTemplate.js';
 
 export const ACCOUNT_HEADERS = [
   'Username', 'Password Hash', 'Email', 'Role', 'Created At',
@@ -32,6 +35,10 @@ export const STAFF_HEADERS = [
   'Username', 'Password Hash', 'Name', 'Created At', 'Gym', 'Phone', 'Email', 'Role', 'Invite Token Hash', 'Invite Expires At',
 ];
 export const NOTICE_HEADERS = ['Gym', 'Created At', 'Title', 'Message', 'By'];
+export const SMS_HEADERS = ['Gym', 'Expired Message', 'Expiring Message', 'Updated At', 'Auto Before', 'Auto After', 'After Days'];
+export const SMS_LOG_HEADERS = ['Gym', 'Date', 'Member ID'];
+const SMS_TAB = 'SMS Templates';
+const SMS_LOG_TAB = 'SMS Log';
 const NOTICES_TAB = 'Notices';
 const STAFF_TAB = 'Staff';
 const DEVICES_TAB = 'Devices';
@@ -521,7 +528,48 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
     return true;
   }
 
+  // ---- the SMS texts of one gym (Settings; the gym's own sheet) ---------------------------------------
+
+  /** { expired, expiring, autoBefore, autoAfter, afterDays }; the texts are '' when the gym has not written one. */
+  async function getSmsTemplates(gym) {
+    const g = clean(gym).toLowerCase();
+    const found = (await readRows(SMS_TAB, SMS_HEADERS)).find((r) => clean(r.values[0]).toLowerCase() === g);
+    return {
+      expired: clean(found?.values[1]),
+      expiring: clean(found?.values[2]),
+      autoBefore: clean(found?.values[4]) === 'Yes',
+      autoAfter: clean(found?.values[5]) === 'Yes',
+      afterDays: Number(found?.values[6]) || AFTER_DAYS_DEFAULT,
+    };
+  }
+
+  async function setSmsTemplates(gym, { expired, expiring, autoBefore, autoAfter, afterDays }) {
+    const g = clean(gym).toLowerCase();
+    const found = (await readRows(SMS_TAB, SMS_HEADERS)).find((r) => clean(r.values[0]).toLowerCase() === g);
+    const values = [
+      g, clean(expired), clean(expiring), new Date(now()).toISOString(), autoBefore ? 'Yes' : '', autoAfter ? 'Yes' : '', afterDays,
+    ];
+    if (found) await writeRow(SMS_TAB, SMS_HEADERS, found.row, values);
+    else await appendRow(SMS_TAB, SMS_HEADERS, values);
+  }
+
+  /** The ids of the members this gym has already sent an automatic SMS to on `date` (YYYY-MM-DD). */
+  async function smsSentOn(gym, date) {
+    const g = clean(gym).toLowerCase();
+    return new Set((await readRows(SMS_LOG_TAB, SMS_LOG_HEADERS))
+      .filter((r) => clean(r.values[0]).toLowerCase() === g && clean(r.values[1]) === date)
+      .map((r) => clean(r.values[2])));
+  }
+
+  async function logSms(gym, date, ids) {
+    await call(`${valuesUrl(SMS_LOG_TAB, 'A:C')}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+      method: 'POST',
+      body: JSON.stringify({ values: ids.map((id) => [clean(gym).toLowerCase(), date, id]) }),
+    });
+  }
+
   return {
+    getSmsTemplates, setSmsTemplates, smsSentOn, logSms,
     listStaff, findStaff, addStaff, setStaffInvite, findStaffInvite, setStaffPassword, setStaffRole, removeStaff,
     listNotices, addNotice, removeNotice,
     listDevices, findDevice, addDevice, removeDevice, touchDevice,

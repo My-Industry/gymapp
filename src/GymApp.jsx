@@ -376,6 +376,7 @@ export default function GymApp({ session, onLogout }) {
           <Settings
             user={user}
             title={titleOf(session)}
+            gymName={gymName}
             isAdmin={isAdmin}
             backup={backup}
             memberCount={members.length}
