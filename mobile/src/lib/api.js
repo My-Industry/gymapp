@@ -83,6 +83,9 @@ export const loadMembers = () => call('/api/members');
 export const addMembers = (members) => call('/api/members', 'POST', { members });
 export const updateMember = (member) => call('/api/members', 'PUT', { member });
 export const deleteMember = (id) => call('/api/members', 'DELETE', { id });
+/** { photo: base64 JPG or '' } */
+export const loadPhoto = (id) => call(`/api/members?photo=${encodeURIComponent(id)}`);
+export const savePhoto = (id, data) => call('/api/members', 'PUT', { photo: { id, data } });
 export const loadHistory = () => call('/api/history');
 export const sendReminder = (id) => call('/api/remind', 'POST', { id });
 

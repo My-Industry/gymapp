@@ -75,6 +75,10 @@ export function MembersProvider({ children }) {
   const remind = useCallback((id) => run(() => api.sendReminder(id)), [run]);
   const sendSms = useCallback((id) => run(() => api.sendSms(id)), [run]);
 
+  // Reading a photograph stays out of the queue, so opening a card doesn't hold up saving a change.
+  const loadPhoto = useCallback((id) => api.loadPhoto(id), []);
+  const savePhoto = useCallback((id, data) => run(() => api.savePhoto(id, data)), [run]);
+
   const loadingHistory = useRef(false);
   const loadHistory = useCallback(async () => {
     if (loadingHistory.current) return;
@@ -92,8 +96,8 @@ export function MembersProvider({ children }) {
 
   const value = useMemo(() => ({
     members, load, refreshing, warning, history, filters,
-    setFilters, refresh, addMember, editMember, removeMember, remind, sendSms, loadHistory,
-  }), [members, load, refreshing, warning, history, filters, refresh, addMember, editMember, removeMember, remind, sendSms, loadHistory]);
+    setFilters, refresh, addMember, editMember, removeMember, remind, sendSms, loadHistory, loadPhoto, savePhoto,
+  }), [members, load, refreshing, warning, history, filters, refresh, addMember, editMember, removeMember, remind, sendSms, loadHistory, loadPhoto, savePhoto]);
 
   return <MembersContext.Provider value={value}>{children}</MembersContext.Provider>;
 }

@@ -28,6 +28,10 @@ const RANGE = `${SHEET_NAME}!A:${LAST_COLUMN}`;
 const MONTH_LAST_COLUMN = String.fromCharCode(64 + MONTH_HEADERS.length); // "K"
 const monthRange = (title, cells = `A:${MONTH_LAST_COLUMN}`) => `'${title}'!${cells}`;
 const MAX_HISTORY_MONTHS = 24;
+// Photographs have their own tab so that loading the member list never reads them.
+export const PHOTO_SHEET_NAME = 'Photos';
+export const PHOTO_HEADERS = ['Member ID', 'Photo (JPG, base64)', 'Updated'];
+const photoRange = (cells) => `'${PHOTO_SHEET_NAME}'!${cells}`;
 
 export class SheetsError extends Error {
   constructor(code, message, status = 502) {
@@ -333,7 +337,7 @@ export function createSheetStore(config, fetchImpl = fetch, { today = () => toda
     }
   }
 
-  async function ensureAttendanceTab(title) {
+  async function ensureTab(title) {
     try {
       await call(':batchUpdate', {
         method: 'POST',
@@ -344,8 +348,67 @@ export function createSheetStore(config, fetchImpl = fetch, { today = () => toda
     }
   }
 
+  // ---- member photographs -------------------------------------------------------
+  // One row per member. A row is never removed, only emptied, so a row number read a moment ago stays right.
+
+  /** The member id in each row of the Photos tab, or null when there is no tab yet. */
+  async function readPhotoIds() {
+    try {
+      const body = await call(`/values/${encodeURIComponent(photoRange('A:A'))}?valueRenderOption=FORMATTED_VALUE`);
+      return (body.values || []).map((row) => String(row[0] ?? '').trim());
+    } catch (err) {
+      if (err.code === 'failed' && /parse range/i.test(err.message)) return null;
+      throw err;
+    }
+  }
+
+  async function writePhotoRow(at, id, data) {
+    await call(`/values/${encodeURIComponent(photoRange(`A${at + 1}:C${at + 1}`))}?valueInputOption=RAW`, {
+      method: 'PUT',
+      body: JSON.stringify({ values: [[id, data, today()]] }),
+    });
+  }
+
+  /** A deleted member's picture goes too: their ID can be given to someone else later. */
+  async function clearPhoto(id) {
+    const ids = await readPhotoIds();
+    for (let at = 0; at < (ids?.length || 0); at += 1) {
+      if (ids[at] === id) await writePhotoRow(at, id, '');
+    }
+  }
+
   return {
     ensureMonths,
+
+    /** One member's photograph as base64 JPG, or ''. */
+    async getPhoto(id) {
+      const at = (await readPhotoIds())?.lastIndexOf(id) ?? -1;
+      if (at === -1) return '';
+      const body = await call(`/values/${encodeURIComponent(photoRange(`B${at + 1}`))}?valueRenderOption=FORMATTED_VALUE`);
+      return String(body.values?.[0]?.[0] ?? '');
+    },
+
+    /** Saves (or replaces) a member's photograph. `data` is already checked by cleanPhoto. */
+    async setPhoto(id, data) {
+      if (!parseMembers(await readRows()).some((m) => m.id === id)) {
+        throw new SheetsError('not-found-member', 'That member no longer exists. Refresh the page.', 404);
+      }
+      let ids = await readPhotoIds();
+      if (!ids) {
+        await ensureTab(PHOTO_SHEET_NAME);
+        ids = await readPhotoIds() || [];
+      }
+      const at = ids.lastIndexOf(id);
+      if (at !== -1) {
+        await writePhotoRow(at, id, data);
+        return;
+      }
+      const row = [id, data, today()];
+      await call(`/values/${encodeURIComponent(photoRange('A:C'))}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+        method: 'POST',
+        body: JSON.stringify({ values: ids.length ? [row] : [PHOTO_HEADERS, row] }),
+      });
+    },
 
     /**
      * Saves entries from the door machine: [{ pin, date, time, verify }], already read from its upload.
@@ -363,7 +426,7 @@ export function createSheetStore(config, fetchImpl = fetch, { today = () => toda
       let added = 0;
       for (const [title, list] of byMonth) {
         let tab = await readAttendance(title);
-        if (!tab) { await ensureAttendanceTab(title); tab = await readAttendance(title) || { hasHeader: false, entries: [] }; }
+        if (!tab) { await ensureTab(title); tab = await readAttendance(title) || { hasHeader: false, entries: [] }; }
         const seen = new Set(tab.entries.map(checkinKey));
         const rows = [];
         for (const e of list) {
@@ -521,6 +584,12 @@ export function createSheetStore(config, fetchImpl = fetch, { today = () => toda
             id,
             apply: (existingRow) => rowForLeft(existingRow, gone, currentMonth()),
           }]));
+        }
+        try {
+          await clearPhoto(id);
+        } catch (err) {
+          console.error(`Photo removal failed: ${err.message}`);
+          warning ??= `Deleted, but their photo could not be removed: ${err.message}`;
         }
       }
       return { members: parseMembers(state), ...(warning && { warning }) };

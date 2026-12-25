@@ -78,6 +78,16 @@ export async function deleteMember(id) {
   return call('DELETE', { id });
 }
 
+/** One member's photograph: { photo: base64 JPG or '' }. */
+export async function loadPhoto(id) {
+  return call('GET', undefined, `/api/members?photo=${encodeURIComponent(id)}`);
+}
+
+/** Saves a member's photograph (already shrunk, see resizePhoto.js). */
+export async function savePhoto(id, data) {
+  return call('PUT', { photo: { id, data } });
+}
+
 /** Emails the "your plan has expired / is about to expire" reminder to one member. Returns { sent: true }. */
 export async function sendReminder(id) {
   return call('POST', { id }, '/api/remind');

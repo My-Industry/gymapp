@@ -2,7 +2,7 @@
   "expo": {
     "name": "Gym Manager",
     "slug": "gym-manager",
-    "version": "2.3.1",
+    "version": "2.4.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -25,8 +25,8 @@
       "@react-native-community/datetimepicker",
       "@react-native-vector-icons/ionicons",
       ["expo-image-picker", {
-        "photosPermission": "Gym Manager shows a member's photograph on their card.",
-        "cameraPermission": false,
+        "photosPermission": "Gym Manager uses the picture you choose as the member's photograph.",
+        "cameraPermission": "Gym Manager uses the camera to take a member's photograph.",
         "microphonePermission": false
       }],
       ["expo-splash-screen", {

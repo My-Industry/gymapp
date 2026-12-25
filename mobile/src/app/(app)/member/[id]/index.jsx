@@ -1,7 +1,7 @@
 // The member card: a dark header with three tabs, and Reminder / Renew kept at the bottom of the screen.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
-  Alert as Popup, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
+  ActivityIndicator, Alert as Popup, Image, KeyboardAvoidingView, Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { router } from 'expo-router';
 import { useFonts } from 'expo-font';
@@ -15,11 +15,13 @@ import {
   formatDate, formatPhone, memberStatus,
   todayISO, whatsappReminderLink,
 } from '@lib/members.js';
+import { photoUri } from '@lib/photo.js';
 import { Alert, Button, Card, Hint, Loader } from '@/components/ui';
 import WithMember from '@/components/WithMember';
 import { BodyStatsCard, DetailsCard } from '@/components/MemberInlineCards';
 import { rupees } from '@/lib/format';
 import { openLink } from '@/lib/links';
+import { shrinkPhoto } from '@/lib/photo';
 import { useAuth } from '@/state/auth';
 import { useMembers } from '@/state/members';
 import { colors } from '@/theme';
@@ -112,13 +114,22 @@ function Sheet({ visible, onClose, children }) {
 function Detail({ member: m }) {
   const { access } = useAuth();
   const readOnly = access !== 'full'; // a Trainer only looks
-  const { members, removeMember, editMember, refresh, refreshing } = useMembers();
+  const { members, removeMember, editMember, refresh, refreshing, loadPhoto, savePhoto } = useMembers();
   const insets = useSafeAreaInsets();
   const [fontsLoaded, fontError] = useFonts({ Barlow_500Medium, Barlow_600SemiBold, BarlowCondensed_700Bold });
   const [deleting, setDeleting] = useState(false);
   const [tab, setTab] = useState('plan');
   const [sheet, setSheet] = useState(''); // '' | 'menu' | 'reminder'
-  const [photo, setPhoto] = useState(''); // shown only: never uploaded or saved, gone when the card is closed
+  const [photo, setPhoto] = useState(''); // from the sheet's "Photos" tab, read when the card opens
+  const [savingPhoto, setSavingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  useEffect(() => {
+    let current = true;
+    loadPhoto(m.id)
+      .then((d) => { if (current) setPhoto(photoUri(d.photo)); })
+      .catch((err) => { if (current) setPhotoError(`Couldn't load the photo: ${err.message}`); });
+    return () => { current = false; };
+  }, [m.id, loadPhoto]);
   const today = todayISO();
   const status = memberStatus(m, today);
   const due = status.key === 'expiring' || status.key === 'expired';
@@ -127,14 +138,44 @@ function Detail({ member: m }) {
   const go = (screen) => router.push({ pathname: `/member/[id]/${screen}`, params: { id: m.id } });
   const pick = (action) => () => { setSheet(''); action(); };
 
-  const pickPhoto = async () => {
+  /** `source` is 'camera' or 'library'. */
+  const pickPhoto = async (source) => {
+    const options = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 };
+    let asset;
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
-      if (!result.canceled) setPhoto(result.assets[0].uri);
+      if (source === 'camera') {
+        const { granted } = await ImagePicker.requestCameraPermissionsAsync();
+        if (!granted) {
+          Popup.alert('Camera not allowed', "Allow the camera for Gym Manager in your phone's settings to take a photo.");
+          return;
+        }
+      }
+      const launch = source === 'camera' ? ImagePicker.launchCameraAsync : ImagePicker.launchImageLibraryAsync;
+      const result = await launch(options);
+      if (result.canceled) return;
+      [asset] = result.assets;
     } catch (err) {
-      Popup.alert("Couldn't open your photos", err.message);
+      Popup.alert(source === 'camera' ? "Couldn't open the camera" : "Couldn't open your photos", err.message);
+      return;
+    }
+    setSavingPhoto(true);
+    setPhotoError('');
+    try {
+      const data = await shrinkPhoto(asset);
+      await savePhoto(m.id, data);
+      setPhoto(photoUri(data));
+    } catch (err) {
+      Popup.alert("Couldn't save the photo", err.message);
+    } finally {
+      setSavingPhoto(false);
     }
   };
+  // Three buttons is the most Android shows.
+  const choosePhoto = () => Popup.alert('Member photo', undefined, [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Choose photo', onPress: () => pickPhoto('library') },
+    { text: 'Take photo', onPress: () => pickPhoto('camera') },
+  ], { cancelable: true });
 
   const remove = async () => {
     setDeleting(true);
@@ -185,10 +226,11 @@ function Detail({ member: m }) {
         </View>
         <View style={own.identity}>
           <Pressable
-            style={own.photo} onPress={pickPhoto} disabled={readOnly}
+            style={own.photo} onPress={choosePhoto} disabled={readOnly || savingPhoto}
             accessibilityRole="button" accessibilityLabel={photo ? 'Change photograph' : 'Add photograph'}
           >
-            {photo ? <Image source={{ uri: photo }} style={own.picture} /> : <Text style={own.photoText}>Photo</Text>}
+            {savingPhoto && <ActivityIndicator color={DARK} />}
+            {!savingPhoto && (photo ? <Image source={{ uri: photo }} style={own.picture} /> : <Text style={own.photoText}>Photo</Text>)}
           </Pressable>
           <View style={own.who}>
             <Text style={own.name}>{m.name}</Text>
@@ -213,6 +255,7 @@ function Detail({ member: m }) {
         contentContainerStyle={[own.body, readOnly && { paddingBottom: 16 + insets.bottom }]}
         refreshControl={<RefreshControl refreshing={Boolean(refreshing)} onRefresh={refresh} tintColor={colors.accent} colors={[colors.accent]} />}
       >
+        {Boolean(photoError) && <Alert>{photoError}</Alert>}
         {m.inactive && (
           <Alert kind="info">
             {`Inactive${m.inactiveSince ? ` since ${formatDate(m.inactiveSince)}` : ''}: this member has left the gym. To continue on the same ID (${m.id}), choose Reactivate membership.`}

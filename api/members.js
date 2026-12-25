@@ -2,6 +2,8 @@
 // POST   /api/members          body { members: [...] }  -> { members, skipped }
 // PUT    /api/members          body { member }          -> { members }   (edit one member)
 // DELETE /api/members          body { id }              -> { members }
+// GET    /api/members?photo=ID -> { photo }             (base64 JPG, or '')
+// PUT    /api/members          body { photo: { id, data } } -> { saved: true }
 // Every call needs a signed-in session. Data lives in the person's own Google Sheet if they connected one in
 // Profile, otherwise in the default sheet (see _lib/userStore.js and _lib/sheets.js).
 
@@ -10,6 +12,7 @@ import { getSession } from './_lib/users.js';
 import { SheetsError, cleanIncoming, cleanUpdate } from './_lib/sheets.js';
 import { storeFor } from './_lib/userStore.js';
 import { canReadMembers, hasFullAccess } from './_lib/staff.js';
+import { cleanPhoto } from '../src/lib/photo.js';
 
 export default async function handler(req, res) {
   const session = await getSession(req);
@@ -22,6 +25,17 @@ export default async function handler(req, res) {
 
   try {
     const store = await storeFor(session);
+
+    const photoOf = new URL(req.url || '/', 'http://localhost').searchParams.get('photo');
+    if (req.method === 'GET' && photoOf) return sendJson(res, 200, { photo: await store.getPhoto(photoOf) });
+
+    if (req.method === 'PUT' && readBody(req).photo) {
+      const { id, data } = readBody(req).photo;
+      const photo = cleanPhoto(data);
+      if (!photo) return sendJson(res, 400, { error: "That picture couldn't be used. Try another one." });
+      await store.setPhoto(String(id || '').trim(), photo);
+      return sendJson(res, 200, { saved: true });
+    }
 
     if (req.method === 'GET') {
       const members = await store.list();

@@ -87,6 +87,9 @@ export function makeFakeGoogle(config, { rows = [], hasTab = true, months = {}, 
         tabs.get(title)[n - 1] = JSON.parse(init.body).values[0];
         return reply({});
       }
+      if (cells === 'A:A') return reply({ values: tabs.get(title).map((r) => r.slice(0, 1)) });
+      const one = /^B(\d+)$/.exec(cells);
+      if (one) return reply({ values: [[tabs.get(title)[Number(one[1]) - 1]?.[1] ?? '']] });
       return reply({ values: structuredClone(tabs.get(title)) }); // the real API sends a fresh copy
     }
 

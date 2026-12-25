@@ -10,10 +10,24 @@
 //   MINOR  new features            1.0.1 -> 1.1.0
 //   MAJOR  big or breaking change  1.1.0 -> 2.0.0
 
-export const VERSION = '2.3.1';
+export const VERSION = '2.4.0';
 
 // Newest first. Shown when someone clicks the version number in the profile menu.
 export const RELEASES = [
+  {
+    version: '2.4.0',
+    date: '2026-12-25',
+    title: 'Member photos are now saved',
+    notes: [
+      'New: a member’s photo is now saved, and shows every time you open their card. Tap the photo circle to add or change it.',
+      'In the mobile app, you can take a picture with the camera or choose one from your phone. Allow the camera when the app asks.',
+      'The picture is cropped to a square and made smaller automatically, so you can use any photo.',
+      'Photos are kept in your own Google Sheet, in a “Photos” tab. Please don’t edit that tab by hand.',
+      'Trainers can see photos but cannot change them. Deleting a member also erases their photo.',
+      'Pictures you picked before this update were not saved, so please add them again.',
+      'In the mobile app, you need the latest version from “Get mobile app” to see these.',
+    ],
+  },
   {
     version: '2.3.1',
     date: '2026-12-25',
