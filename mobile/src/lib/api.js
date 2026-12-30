@@ -107,3 +107,49 @@ export async function forgotPassword(email) {
   if (gym.status === 'fulfilled') return gym.value;
   throw gym.reason;
 }
+
+// ---- members ------------------------------------------------------------
+
+export const loadMembers = () => call('/api/members');
+export const addMembers = (members) => call('/api/members', 'POST', { members });
+export const updateMember = (member) => call('/api/members', 'PUT', { member });
+export const deleteMember = (id) => call('/api/members', 'DELETE', { id });
+/** { photo: base64 JPG or '' } */
+export const loadPhoto = (id) => call(`/api/members?photo=${encodeURIComponent(id)}`);
+export const savePhoto = (id, data) => call('/api/members', 'PUT', { photo: { id, data } });
+export const loadHistory = () => call('/api/history');
+export const sendReminder = (id) => call('/api/remind', 'POST', { id });
+
+/** The server picks the number and builds the text from Settings. */
+export const sendSms = (id) => call('/api/send-sms', 'POST', { id });
+/** { settings, autoBlocker } */
+export const getSmsSettings = () => call('/api/connection?sms=1');
+export const saveSmsSettings = (settings) => call('/api/connection?sms=1', 'POST', settings);
+
+// ---- the gym's Google Sheet ---------------------------------------------
+
+export const getConnection = () => call('/api/connection');
+export const connectSheet = (details) => call('/api/connection', 'POST', details);
+export const disconnectSheet = () => call('/api/connection', 'DELETE');
+
+// ---- the door machine ---------------------------------------------------
+
+/** One day of entries: { date, entries, people }. No date = today. */
+export const loadAttendance = (date) => call(`/api/door?view=attendance${date ? `&date=${encodeURIComponent(date)}` : ''}`);
+export const loadDevices = () => call('/api/door?view=devices');
+export const addDevice = (serial, name) => call('/api/door', 'POST', { serial, name });
+export const removeDevice = (serial) => call(`/api/door?serial=${encodeURIComponent(serial)}`, 'DELETE');
+
+// ---- staff and notices (the gym's own sheet) ----------------------------
+
+/** { gym, staff: [{ username, name, phone, email, role, roleLabel, status: 'invited' | 'active', login }] }. */
+export const listStaff = () => call('/api/connection?staff=1');
+/** No password: the person gets an email with a link to create their own. */
+export const addStaff = (person) => call('/api/connection?staff=1', 'POST', person);
+/** `change` is { role? , resend? }. */
+export const updateStaff = (username, change) => call('/api/connection?staff=1', 'PUT', { username, ...change });
+export const removeStaff = (username) => call(`/api/connection?staff=1&username=${encodeURIComponent(username)}`, 'DELETE');
+
+export const listNotices = () => call('/api/connection?notices=1');
+export const addNotice = (notice) => call('/api/connection?notices=1', 'POST', notice);
+export const removeNotice = (id) => call(`/api/connection?notices=1&id=${encodeURIComponent(id)}`, 'DELETE');
