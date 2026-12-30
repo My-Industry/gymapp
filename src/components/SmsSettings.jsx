@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getSmsSettings } from '../lib/storage.js';
-import { smsSummary } from '../lib/smsTemplate.js';
+import { smsSentLabel, smsSummary } from '../lib/smsTemplate.js';
 
 /** The gym's SMS settings from the server: { data, error, reload }. `data` is null until loaded. */
 export function useSmsSettings(onUnauthorized) {
@@ -35,6 +35,7 @@ export default function SmsSettings({ onConfigure, onUnauthorized }) {
           <dl className="facts">
             {smsSummary(data.settings).map(([label, value]) => <div key={label} className="sms-fact"><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>
+          <p><b>{smsSentLabel(data.sent.total)}</b></p>
           <button type="button" className="primary" onClick={onConfigure}>Configure</button>
         </>
       )}

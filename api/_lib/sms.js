@@ -2,7 +2,7 @@
 // Sends a test SMS to one member through httpSMS, which sends it from the owner's own Android phone.
 // The number and the values come from the gym's own sheet and the wording is fixed; a send takes neither from the request.
 //
-//   GET  /api/connection?sms=1                          -> { settings, autoBlocker }
+//   GET  /api/connection?sms=1                          -> { settings, autoBlocker, sent: { auto, manual, total } }
 //   POST /api/connection?sms=1 { ...settings, see smsTemplate.js }                       -> same   (admins only; Settings)
 //   GET  /api/remind?cron=1        the daily automatic run (vercel.json "crons"); add &dry=1 to only list who would get one
 // Served by api/remind.js (see vercel.json) because Vercel's free plan allows only 12 functions.
@@ -76,7 +76,9 @@ export async function manageSmsSettings(req, res, session) {
   try {
     const store = await staffStoreFor(gym);
     if (req.method === 'POST') await store.setSmsSettings(gym, wanted.settings);
-    return sendJson(res, 200, { settings: await store.getSmsSettings(gym), autoBlocker: await autoBlocker(gym, process.env) });
+    const settings = await store.getSmsSettings(gym);
+    const { auto, manual, total } = await store.countSms(gym, todayInIndia().slice(0, 7));
+    return sendJson(res, 200, { settings, autoBlocker: await autoBlocker(gym, process.env), sent: { auto, manual, total } });
   } catch (err) {
     console.error(err.message);
     if (err.code === 'not-configured') return sendJson(res, err.status, { error: err.message });
@@ -182,7 +184,7 @@ async function sendBatches(gym, store, settings, today, todo, phone) {
       return null;
     }));
     const ok = results.filter(Boolean);
-    if (ok.length) await store.logSms(gym, today, ok); // written as we go, so a repeated run skips them
+    if (ok.length) await store.logSms(gym, today, ok, 'Auto'); // written as we go, so a repeated run skips them
     sent += ok.length;
     failed += results.length - ok.length;
     if (!ok.length) break; // everything refused (wrong key, limit reached): stop trying

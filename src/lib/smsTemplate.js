@@ -86,3 +86,9 @@ export function autoKind(daysLeft, { autoBefore, beforeDays, autoAfter, every, a
   if (autoAfter && daysLeft < 0 && -daysLeft <= afterDays && (-daysLeft - 1) % every === 0) return 'expired';
   return null;
 }
+
+/** "1 text message sent", "21 text messages sent". */
+export const smsSentLabel = (n) => `${n} text message${n === 1 ? '' : 's'} sent`;
+
+/** The rows of the "Messages sent" card, from { auto, manual, total }. */
+export const smsSentRows = ({ auto, manual, total }) => [['Automatic', auto], ['Manual', manual], ['Total', total]];

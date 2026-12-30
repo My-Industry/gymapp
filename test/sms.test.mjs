@@ -163,6 +163,8 @@ test('/api/send-sms', async (t) => {
   assert.equal(JSON.parse(sent[before].body).content, expected('expires in 2 days', '26 Dec 2026', 'keep your access active'));
   assert.deepEqual((await run()).body, { sent: 0, failed: 0, notTried: 0 }, 'a second run the same day sends nothing');
   assert.equal(sent.length, before + 3);
+  // Counted by how they were sent: the two by hand above, and the three from the daily run.
+  assert.deepEqual((await settings('GET')).body.sent, { auto: 3, manual: 2, total: 5 });
 
   // A second gym on the same default sheet must not text the same members again.
   await accounts.setAutoSms('second', true);

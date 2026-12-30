@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { saveSmsSettings } from '../lib/storage.js';
 import {
-  AFTER_DAYS_MAX, APP_NAME_MAX, BEFORE_DAYS_MAX, GYM_NAME_MAX, SMS_KINDS, fillSms, smsParts, templateText,
+  AFTER_DAYS_MAX, APP_NAME_MAX, BEFORE_DAYS_MAX, GYM_NAME_MAX, SMS_KINDS, fillSms, smsParts, smsSentRows, templateText,
 } from '../lib/smsTemplate.js';
 import { useSmsSettings } from './SmsSettings.jsx';
 
@@ -67,7 +67,7 @@ export default function SmsConfigPage({ gymName, onBack, onUnauthorized }) {
         </div>
       )}
 
-      {form && (
+      {form && data && (
         <form className="sms-page" onSubmit={save}>
           <div className="card form">
             <fieldset className="sms-group">
@@ -137,6 +137,14 @@ export default function SmsConfigPage({ gymName, onBack, onUnauthorized }) {
                 </section>
               );
             })}
+          </div>
+
+          <div className="card">
+            <h3>Messages sent</h3>
+            <dl className="facts">
+              {smsSentRows(data.sent).map(([label, value]) => <div key={label} className="sms-fact"><dt>{label}</dt><dd>{value}</dd></div>)}
+            </dl>
+            <p className="muted small-text">One for each message to a member. A long message can use about 2 SMS.</p>
           </div>
 
           {/* Stays at the bottom of the screen, so Save never needs scrolling to. */}

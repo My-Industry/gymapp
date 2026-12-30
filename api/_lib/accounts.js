@@ -13,7 +13,7 @@
 //   Notices tab          Gym | Created At | Title | Message | By
 //   SMS Templates tab    Gym | Expired Message | Expiring Message | Updated At | Auto Before | Auto After | After Days |
 //                        Before Days | Every (days) | Gym Name | App Line   (the two Message columns are no longer used)
-//   SMS Log tab          Gym | Date | Member ID      (every SMS sent: counted for the super admin, and the daily run skips today's)
+//   SMS Log tab          Gym | Date | Member ID | Type   (every SMS sent: counted for the gym and super admin, and the daily run skips today's)
 //                        (a gym's own staff logins, notices and SMS texts. NOT in this server sheet: they live in the gym's own
 //                        sheet, see staff.js)
 //
@@ -41,7 +41,7 @@ export const SMS_HEADERS = [
   'Gym', 'Expired Message', 'Expiring Message', 'Updated At', 'Auto Before', 'Auto After', 'After Days',
   'Before Days', 'Every (days)', 'Gym Name', 'App Line',
 ];
-export const SMS_LOG_HEADERS = ['Gym', 'Date', 'Member ID'];
+export const SMS_LOG_HEADERS = ['Gym', 'Date', 'Member ID', 'Type']; // Type: 'Auto' or 'Manual' (blank in older rows)
 export const AUTO_SMS_HEADERS = ['Gym', 'Turned On At'];
 const AUTO_SMS_TAB = 'Auto SMS';
 const SMS_TAB = 'SMS Templates';
@@ -581,23 +581,25 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
       .map((r) => clean(r.values[2])));
   }
 
-  /** How many SMS this gym has sent: { total, thisMonth, lastDate }. `month` is YYYY-MM. */
+  /** How many SMS this gym has sent: { total, auto, manual, thisMonth, lastDate }. `month` is YYYY-MM. */
   async function countSms(gym, month) {
     const g = clean(gym).toLowerCase();
-    const dates = (await readRows(SMS_LOG_TAB, SMS_LOG_HEADERS))
-      .filter((r) => clean(r.values[0]).toLowerCase() === g)
-      .map((r) => clean(r.values[1]));
+    const rows = (await readRows(SMS_LOG_TAB, SMS_LOG_HEADERS)).filter((r) => clean(r.values[0]).toLowerCase() === g);
+    const dates = rows.map((r) => clean(r.values[1]));
+    const auto = rows.filter((r) => clean(r.values[3]) === 'Auto').length;
     return {
       total: dates.length,
+      auto,
+      manual: dates.length - auto, // rows from before the Type column were all sent by hand
       thisMonth: dates.filter((d) => d.startsWith(month)).length,
       lastDate: dates.sort().at(-1) || '',
     };
   }
 
-  async function logSms(gym, date, ids) {
-    await call(`${valuesUrl(SMS_LOG_TAB, 'A:C')}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
+  async function logSms(gym, date, ids, type = 'Manual') {
+    await call(`${valuesUrl(SMS_LOG_TAB, 'A:D')}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
       method: 'POST',
-      body: JSON.stringify({ values: ids.map((id) => [clean(gym).toLowerCase(), date, id]) }),
+      body: JSON.stringify({ values: ids.map((id) => [clean(gym).toLowerCase(), date, id, type]) }),
     });
   }
 

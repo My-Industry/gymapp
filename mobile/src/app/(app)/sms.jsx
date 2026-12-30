@@ -4,9 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  AFTER_DAYS_MAX, APP_NAME_MAX, BEFORE_DAYS_MAX, GYM_NAME_MAX, SMS_KINDS, fillSms, smsParts, templateText,
+  AFTER_DAYS_MAX, APP_NAME_MAX, BEFORE_DAYS_MAX, GYM_NAME_MAX, SMS_KINDS, fillSms, smsParts, smsSentRows, templateText,
 } from '@lib/smsTemplate.js';
-import { Alert, Button, Card, Chips, Field, Hint, LinkButton, Screen } from '@/components/ui';
+import { Alert, Button, Card, Chips, Facts, Field, Hint, LinkButton, Screen } from '@/components/ui';
 import * as api from '@/lib/api';
 import { useAuth } from '@/state/auth';
 import { colors } from '@/theme';
@@ -29,6 +29,7 @@ export default function Sms() {
   const insets = useSafeAreaInsets(); // keeps Save above the phone's home bar
   const [form, setForm] = useState(null); // null until loaded
   const [blocker, setBlocker] = useState(''); // why the server wouldn't send automatically
+  const [sent, setSent] = useState(null); // { auto, manual, total }
   const [status, setStatus] = useState({ state: 'idle', error: '' }); // 'idle' | 'saving' | 'saved' | 'error'
 
   const [previews, setPreviews] = useState({}); // which previews are open; all hidden at first
@@ -48,6 +49,7 @@ export default function Sms() {
   const show = (data) => {
     setForm(data.settings);
     setBlocker(data.autoBlocker || '');
+    setSent(data.sent || null); // an older server doesn't send it
   };
 
   const load = useCallback(() => {
@@ -130,6 +132,13 @@ export default function Sms() {
 
       <Hint>Automatic messages go out once a day at about 10 am (India). Renewed and inactive members are left out.</Hint>
       {blocker && (form.autoBefore || form.autoAfter) ? <Hint tone="bad">{blocker}</Hint> : null}
+
+      {sent ? (
+        <Card title="Messages sent">
+          <Facts rows={smsSentRows(sent)} />
+          <Hint>One for each message to a member. A long message can use about 2 SMS.</Hint>
+        </Card>
+      ) : null}
     </Screen>
       {/* Stays at the bottom of the screen, so Save never needs scrolling to. */}
       <View style={[own.footer, { paddingBottom: 12 + insets.bottom }]}>
