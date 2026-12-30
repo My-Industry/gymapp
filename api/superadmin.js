@@ -1,6 +1,8 @@
 // The application owner's console. ONE function on purpose (Vercel's free plan allows 12 in total).
 //   GET  /api/superadmin              -> { user }                       (is the owner signed in?)
 //   GET  /api/superadmin?view=gyms    -> { gyms, totals }               (every gym + its student count)
+//   GET  /api/superadmin?view=gym&name=x -> one gym: members by status, staff, SMS sent (counts only)
+//   POST /api/superadmin  { action: 'remove', username, confirm } -> { username, warning }   (confirm = the gym's name again)
 //   POST /api/superadmin  { action: 'login',    username, password }  -> { user }
 //   POST /api/superadmin  { action: 'logout' }                        -> { ok: true }
 //   POST /api/superadmin  { action: 'register', username, email, password } -> { user }   (a new gym)
@@ -14,7 +16,7 @@ import { hashPassword, isSecureRequest, normalizeUsername, parseUsers, readBody,
 import { getAccountStore } from './_lib/accounts.js';
 import { validateEmail, validateNewUser } from './_lib/signup.js';
 import {
-  InviteError, authenticateSuper, createSuperToken, getSuperSession, gymsOverview, readSuperConfig, requestSuperReset, superCookie,
+  InviteError, authenticateSuper, createSuperToken, getSuperSession, gymDetail, gymsOverview, removeGym, readSuperConfig, requestSuperReset, superCookie,
 } from './_lib/superadmin.js';
 import { appBaseUrl, hashToken } from './_lib/resetToken.js';
 import { mailConfigured } from './_lib/mailer.js';
@@ -70,13 +72,19 @@ export default async function handler(req, res) {
 
   try {
     if (req.method === 'GET') {
-      const view = new URL(req.url || '/', 'http://localhost').searchParams.get('view');
-      if (view !== 'gyms') return sendJson(res, 200, { user: session.user });
+      const query = new URL(req.url || '/', 'http://localhost').searchParams;
+      const view = query.get('view');
+      if (view !== 'gyms' && view !== 'gym') return sendJson(res, 200, { user: session.user });
       if (!accounts) return sendJson(res, 503, { error: 'The accounts sheet is not set up on the server yet (GOOGLE_SHEET_ID_server).' });
+      if (view === 'gym') {
+        const gym = await gymDetail(process.env, accounts, query.get('name'));
+        return gym ? sendJson(res, 200, gym) : sendJson(res, 404, { error: 'That gym no longer exists.' });
+      }
       return sendJson(res, 200, await gymsOverview(process.env, accounts));
     }
 
     if (readBody(req).action === 'register') return await registerGym(res, accounts, readBody(req));
+    if (readBody(req).action === 'remove') return await remove(res, accounts, readBody(req));
     return sendJson(res, 400, { error: 'Unknown request.' });
   } catch (err) {
     console.error(err.message);
@@ -84,6 +92,15 @@ export default async function handler(req, res) {
       error: err.code ? err.message : 'Server error',
     });
   }
+}
+
+/** Takes a gym out of the app. */
+async function remove(res, accounts, { username, confirm }) {
+  if (!accounts) return sendJson(res, 503, { error: 'The accounts sheet is not set up on the server yet (GOOGLE_SHEET_ID_server).' });
+  const name = normalizeUsername(username);
+  if (!name || normalizeUsername(confirm) !== name) return sendJson(res, 400, { error: "Type the gym's username to confirm." });
+  const removed = await removeGym(process.env, accounts, name);
+  return removed ? sendJson(res, 200, removed) : sendJson(res, 404, { error: 'That gym no longer exists.' });
 }
 
 /** Creates a gym: an admin account in the accounts sheet, ready to sign in. */

@@ -37,8 +37,12 @@ src/lib/api.js    calls to /api
 ```
 A change in `../src/lib` affects both the website and this app.
 
+## Super admins
+They sign in on the same screen as everyone else. The app then shows the website's own console
+(`/superadmin`) inside it (`src/components/OwnerConsole.jsx`), so the two are always the same.
+
 ## Not in the phone app
-The super admin console and the Google/OneDrive backup sign-in are website only.
+Choosing a super admin's first password (the emailed link) and the Google/OneDrive backup sign-in are website only.
 The password-reset link in the email opens the website.
 
 ## Publishing to the stores

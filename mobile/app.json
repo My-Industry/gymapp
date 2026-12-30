@@ -15,7 +15,10 @@
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.myindustry.gymmanager"
+      "package": "com.myindustry.gymmanager",
+      "permissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -46,6 +49,14 @@
       "eas": {
         "projectId": "7fa7fb5b-9e90-4af4-a609-53e4b8fbcda9"
       }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/7fa7fb5b-9e90-4af4-a609-53e4b8fbcda9",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

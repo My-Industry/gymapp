@@ -102,7 +102,8 @@ export async function sendSms(req, res, session, env = process.env) {
     key = wanted;
     recent.set(key, now);
 
-    const settings = await (await staffStoreFor(gymOf(session))).getSmsSettings(gymOf(session));
+    const gymStore = await staffStoreFor(gymOf(session));
+    const settings = await gymStore.getSmsSettings(gymOf(session));
     const { key: state, daysLeft } = memberStatus(member, todayInIndia());
     const content = fillSms(state === 'expired' ? 'expired' : 'expiring', settings, { member, gym: gymNameFor(gymOf(session)), daysLeft });
 
@@ -115,6 +116,14 @@ export async function sendSms(req, res, session, env = process.env) {
         ? 'httpSMS rejected the API key. Check HTTPSMS_API_KEY.'
         : `httpSMS couldn't send the SMS (${reply.status})${detail ? `: ${detail}` : ''}.`;
       return sendJson(res, 502, { error });
+    }
+    // The SMS has gone, so a problem writing it down must not be reported as a failed send.
+    try {
+      const today = todayInIndia();
+      await gymStore.smsSentOn(gymOf(session), today); // makes the log tab on first use
+      await gymStore.logSms(gymOf(session), today, [member.id]);
+    } catch (err) {
+      console.error(`SMS sent but not logged: ${err.message}`);
     }
     return sendJson(res, 200, { sent: true });
   } catch (err) {

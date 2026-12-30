@@ -11,13 +11,15 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://gymapp-nine-tau.vercel.app"
       },
-      "autoIncrement": true
+      "autoIncrement": true,
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
       "env": {
         "EXPO_PUBLIC_API_URL": "https://gymapp-nine-tau.vercel.app"
-      }
+      },
+      "channel": "production"
     }
   }
 }

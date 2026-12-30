@@ -26,6 +26,8 @@ export default function SuperHome({ go, onSignedOut }) {
   useEffect(() => { load(); }, [load]);
 
   const totals = data?.totals;
+  const open = (g) => go(`${SUPER_PATHS.gym}?name=${encodeURIComponent(g.username)}`);
+  const count = (g) => (g.members === null ? <span className="sa-bad">Can't read</span> : <b>{g.members}</b>);
   const sharing = (data?.gyms || []).filter((g) => g.storage === 'default').length;
 
   return (
@@ -52,16 +54,16 @@ export default function SuperHome({ go, onSignedOut }) {
           <p className="muted">No gyms yet. Use <b>Register new gym</b> to add the first one.</p>
         )}
         {data && data.gyms.length > 0 && (
-          <div className="table-wrap">
+          <div className="table-wrap sa-table">
             <table>
               <thead>
                 <tr><th>#</th><th>Gym</th><th>Email</th><th>Registered</th><th>Sheet</th><th className="num">Students</th></tr>
               </thead>
               <tbody>
                 {data.gyms.map((g, i) => (
-                  <tr key={g.username}>
+                  <tr key={g.username} className="sa-row" onClick={() => open(g)}>
                     <td className="muted">{i + 1}</td>
-                    <td><b>{g.username}</b></td>
+                    <td><button type="button" className="link"><b>{g.username}</b></button></td>
                     <td>{g.email || '—'}</td>
                     <td>{joined(g.createdAt)}</td>
                     <td>
@@ -69,14 +71,28 @@ export default function SuperHome({ go, onSignedOut }) {
                         {g.storage === 'own' ? 'Own sheet' : 'Default sheet'}
                       </span>
                     </td>
-                    <td className="num" title={g.error || ''}>
-                      {g.members === null ? <span className="sa-bad">Can't read</span> : <b>{g.members}</b>}
-                    </td>
+                    <td className="num" title={g.error || ''}>{count(g)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+        )}
+        {/* The same list as cards, for phones (see .sa-cards in styles.css). */}
+        {data && data.gyms.length > 0 && (
+          <ul className="sa-cards">
+            {data.gyms.map((g) => (
+              <li key={g.username}>
+                <button type="button" className="sa-card" onClick={() => open(g)}>
+                  <span className="sa-card-top">
+                    <b>{g.username}</b>
+                    <span>{count(g)} {g.members === null ? '' : g.members === 1 ? 'student' : 'students'}</span>
+                  </span>
+                  <span className="sa-card-email muted">{g.email || 'No email'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
         {sharing > 0 && (
           <p className="muted small-text">
@@ -85,7 +101,7 @@ export default function SuperHome({ go, onSignedOut }) {
           </p>
         )}
         {data?.gyms.some((g) => g.error) && (
-          <p className="muted small-text">Hover "Can't read" to see why a gym's sheet could not be opened.</p>
+          <p className="muted small-text">Open a gym marked "Can't read" to see why its sheet could not be opened.</p>
         )}
       </section>
     </div>

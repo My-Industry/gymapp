@@ -42,6 +42,7 @@ export function AuthProvider({ children }) {
     notice: auth.notice,
     user: auth.session?.user || '',
     isAdmin: auth.session?.role === 'admin',
+    isOwner: auth.session?.role === 'superadmin', // the super admin console, not a gym
     access: accessOf(auth.session), // 'full' | 'trainer' | 'housekeeping'
     title: titleOf(auth.session), // Owner, Manager, Trainer or House Keeping
     gymName: gymNameFor(auth.session?.gym || auth.session?.user || ''),

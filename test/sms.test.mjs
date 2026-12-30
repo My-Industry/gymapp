@@ -96,6 +96,9 @@ test('/api/send-sms', async (t) => {
   assert.deepEqual(JSON.parse(body), { from: '+919000000000', to: '+919876510001', content: JSON.parse(body).content });
   assert.match(JSON.parse(body).content, /^Hi Ravi,\n\nYour membership at Owner [a-z0-9 ]+ \(3 Dec 2026\)\./);
 
+  // A sent SMS is written in the log once (refused ones are not), so it can be counted.
+  assert.deepEqual(google.state.tabs.get('SMS Log').slice(1).map((r) => [r[0], r[2]]), [['owner', 'GYM-001']]);
+
   assert.equal((await post()).statusCode, 429);
   assert.equal(sent.length, 2);
 

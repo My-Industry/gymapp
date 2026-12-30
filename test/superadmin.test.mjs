@@ -5,7 +5,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { createAccountStore, setAccountStoreForTests } from '../api/_lib/accounts.js';
 import { COOKIE_NAME, createToken, hashPassword, verifyPassword, verifyToken } from '../api/_lib/auth.js';
 import {
-  INVITE_HOURS, InviteError, SUPER_COOKIE, clearResetThrottleForTests, requestSuperReset, createSuperToken, gymsOverview, inviteSuperAdmin, readSuperConfig, verifySuperToken,
+  INVITE_HOURS, InviteError, SUPER_COOKIE, clearResetThrottleForTests, requestSuperReset, createSuperToken, gymDetail, gymsOverview, removeGym, inviteSuperAdmin, readSuperConfig, verifySuperToken,
 } from '../api/_lib/superadmin.js';
 import { hashToken } from '../api/_lib/resetToken.js';
 import { setMailTransportForTests } from '../api/_lib/mailer.js';
@@ -407,5 +407,65 @@ test('forgot password is refused with a clear message when email is not set up',
     const res = await forgot('new.boss@example.com');
     assert.equal(res.statusCode, 503);
     assert.match(res.body.error, /Email isn't set up/);
+  });
+});
+
+test('GET ?view=gym gives one gym as counts, with no personal details', async () => {
+  await withOwner(async ({ store }) => {
+    await store.add({ username: 'alpha', hash: 'h', email: 'a@x.co', role: 'admin' });
+    const cookie = await signIn();
+    const res = await call('GET', { cookie, url: '/api/superadmin?view=gym&name=Alpha' });
+    assert.equal(res.statusCode, 200);
+    assert.equal(res.body.username, 'alpha');
+    assert.equal((await call('GET', { cookie, url: '/api/superadmin?view=gym&name=nobody' })).statusCode, 404);
+    assert.equal((await call('GET', { url: '/api/superadmin?view=gym&name=alpha' })).statusCode, 401);
+
+    const rows = [
+      { name: 'Secret', inactive: true },
+      { name: 'Secret', inactive: false, expiryDate: '2026-01-01' },
+      { name: 'Secret', inactive: false, expiryDate: '2027-06-01' },
+    ];
+    const detail = await gymDetail(process.env, store, 'alpha', {
+      today: '2026-12-28',
+      storeFor: async () => ({ list: async () => rows }),
+      staffStore: async () => ({
+        countSms: async (gym, month) => ({ total: 7, thisMonth: month === '2026-12' ? 3 : 0, lastDate: '2026-12-27' }),
+        getSmsSettings: async () => ({ autoBefore: true, autoAfter: false, gymName: 'x' }),
+        listStaff: async () => [{ name: 'Secret' }, { name: 'Secret' }],
+      }),
+    });
+    assert.deepEqual(detail.members, { total: 3, active: 1, expiring: 0, expired: 1, inactive: 1 });
+    assert.deepEqual([detail.sms.total, detail.sms.thisMonth, detail.staff, detail.auto.autoBefore], [7, 3, 2, true]);
+    assert.ok(!JSON.stringify(detail).includes('Secret'));
+  });
+});
+
+test('the owner can remove a gym, after typing its name', async () => {
+  await withOwner(async ({ store }) => {
+    await store.add({ username: 'alpha', hash: 'h', email: 'a@x.co', role: 'admin' });
+    await store.add({ username: 'beta', hash: 'h', email: 'b@x.co', role: 'admin' });
+    await store.addDevice({ serial: 'SN1', username: 'alpha', name: 'door' });
+    const cookie = await signIn();
+    const remove = (body, as = cookie) => call('POST', { cookie: as, body: { action: 'remove', ...body } });
+
+    assert.equal((await remove({ username: 'alpha', confirm: 'alpha' }, '')).statusCode, 401);
+    assert.equal((await remove({ username: 'alpha', confirm: 'beta' })).statusCode, 400);
+    assert.equal((await remove({ username: 'nobody', confirm: 'nobody' })).statusCode, 404);
+    assert.equal((await store.list()).length, 2);
+
+    const staffGone = [];
+    const result = await removeGym(process.env, store, 'Alpha', {
+      staffStore: async () => ({
+        listStaff: async () => [{ username: 'ravi' }],
+        removeStaff: async (gym, user) => staffGone.push(`${gym}/${user}`),
+        listNotices: async () => [],
+      }),
+    });
+    assert.deepEqual(result, { username: 'alpha', warning: '' });
+    assert.deepEqual(staffGone, ['alpha/ravi']);
+    assert.deepEqual((await store.list()).map((a) => a.username), ['beta']);
+    assert.deepEqual(await store.listDevices(), []);
+    assert.equal((await remove({ username: 'beta', confirm: 'beta' })).statusCode, 200);
+    assert.deepEqual(await store.list(), []);
   });
 });

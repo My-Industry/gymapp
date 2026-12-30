@@ -592,8 +592,25 @@ button.home-tile:hover { border-color: var(--accent); }
 .sa-actions { margin: 0; }
 .sa-bad { color: var(--bad); font-weight: 600; }
 .sa-creds { margin: .6rem 0; padding: .6rem .75rem; background: #fff; border-radius: 8px; color: var(--text); user-select: all; }
+.sa-row { cursor: pointer; }
+.danger-btn { font: inherit; font-weight: 600; padding: .75rem 1.1rem; border: 0; border-radius: 8px;
+  background: var(--bad); color: #fff; cursor: pointer; }
+.danger-btn:disabled { opacity: .45; cursor: default; }
+.sa-cards { display: none; list-style: none; margin: 0; padding: 0; }
+.sa-cards li + li { margin-top: .6rem; }
+.sa-card { display: block; width: 100%; text-align: left; font: inherit; color: var(--text); background: #fff;
+  border: 1px solid var(--border); border-radius: 12px; padding: .75rem .9rem; cursor: pointer; }
+.sa-card-top { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
+.sa-card-top b, .sa-card-email { overflow-wrap: anywhere; }
+.sa-card-top > span { white-space: nowrap; }
+.sa-card-email { display: block; margin-top: .25rem; font-size: .9rem; }
+.sa-facts { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1rem; margin: 0; }
+.sa-facts dt { color: var(--muted); }
+.sa-facts dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .sa-tiles { grid-template-columns: 1fr 1fr 1fr; }
+  .sa-table { display: none; }
+  .sa-cards { display: block; }
 }
 
 /* ---------------------------------------------------------------- Lift loader */

@@ -12,7 +12,7 @@
 //   Notices tab          Gym | Created At | Title | Message | By
 //   SMS Templates tab    Gym | Expired Message | Expiring Message | Updated At | Auto Before | Auto After | After Days |
 //                        Before Days | Every (days) | Gym Name | App Line   (the two Message columns are no longer used)
-//   SMS Log tab          Gym | Date | Member ID      (automatic SMS already sent, so nobody gets two in a day)
+//   SMS Log tab          Gym | Date | Member ID      (every SMS sent: counted for the super admin, and the daily run skips today's)
 //                        (a gym's own staff logins, notices and SMS texts. NOT in this server sheet: they live in the gym's own
 //                        sheet, see staff.js)
 //
@@ -196,6 +196,15 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
       ]);
     }
     cache = null;
+  }
+
+  /** Deletes a gym's account (the row is blanked), so it can't sign in. Returns whether one was removed. */
+  async function removeAccount(username) {
+    const account = (await list()).find((a) => a.username === clean(username).toLowerCase());
+    if (!account) return false;
+    await writeRow(ACCOUNTS_TAB, ACCOUNT_HEADERS, account.row, ACCOUNT_HEADERS.map(() => ''));
+    cache = null;
+    return true;
   }
 
   // ---- password reset tokens ----------------------------------------------
@@ -569,6 +578,19 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
       .map((r) => clean(r.values[2])));
   }
 
+  /** How many SMS this gym has sent: { total, thisMonth, lastDate }. `month` is YYYY-MM. */
+  async function countSms(gym, month) {
+    const g = clean(gym).toLowerCase();
+    const dates = (await readRows(SMS_LOG_TAB, SMS_LOG_HEADERS))
+      .filter((r) => clean(r.values[0]).toLowerCase() === g)
+      .map((r) => clean(r.values[1]));
+    return {
+      total: dates.length,
+      thisMonth: dates.filter((d) => d.startsWith(month)).length,
+      lastDate: dates.sort().at(-1) || '',
+    };
+  }
+
   async function logSms(gym, date, ids) {
     await call(`${valuesUrl(SMS_LOG_TAB, 'A:C')}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
       method: 'POST',
@@ -577,12 +599,12 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
   }
 
   return {
-    getSmsSettings, setSmsSettings, smsSentOn, logSms,
+    getSmsSettings, setSmsSettings, smsSentOn, countSms, logSms,
     listStaff, findStaff, addStaff, setStaffInvite, findStaffInvite, setStaffPassword, setStaffRole, removeStaff,
     listNotices, addNotice, removeNotice,
     listDevices, findDevice, addDevice, removeDevice, touchDevice,
     list, listCached, findByUsername, findByEmail, add, isEmpty, setPassword, setConnection,
-    hasRecentReset, createReset, removeReset, findReset, markResetUsed,
+    removeAccount, hasRecentReset, createReset, removeReset, findReset, markResetUsed,
     listSuperAdmins, findActiveSuperAdmin, addSuperAdmin, setSuperInvite, findSuperInvite, setSuperPassword,
   };
 }

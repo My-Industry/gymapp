@@ -11,7 +11,10 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { burnTime, normalizeUsername, parseCookies, readConfig, roleOf, verifyPassword } from './auth.js';
 import { storeFor as gymStoreFor } from './userStore.js';
-import { getStore } from './sheets.js';
+import { staffStoreFor } from './staff.js';
+import { todayInIndia } from '../../src/lib/monthly.js';
+import { memberStatus } from '../../src/lib/members.js';
+import { SheetsError, getStore } from './sheets.js';
 import { USERNAME_RULE, validateEmail } from './signup.js';
 import { hashToken } from './resetToken.js';
 import { sendSuperAdminInviteEmail, sendSuperAdminResetEmail } from './mailer.js';
@@ -209,6 +212,107 @@ async function mapLimit(items, limit, fn) {
 
 const hasOwnSheet = (a) => Boolean(a.keyEnc && a.serviceEmail && a.sheetLink);
 
+/** Every gym account: each gym is one admin account. */
+async function gymAccounts(env, accounts) {
+  const byName = new Map();
+  for (const a of await accounts.list()) byName.set(a.username, a);
+
+  // Accounts kept in AUTH_USERS count too (the environment wins over the sheet, as it does at sign in).
+  const config = readConfig(env);
+  if (config.ok) {
+    for (const name of config.users.keys()) {
+      const row = byName.get(name) || { username: name, email: '', createdAt: '', serviceEmail: '', keyEnc: '', sheetLink: '' };
+      byName.set(name, { ...row, role: roleOf(config, name) });
+    }
+  }
+  return [...byName.values()].filter((a) => a.role === 'admin');
+}
+
+/**
+ * Everything the console shows about one gym, or null when there is no such gym. Counts only: no member's or
+ * staff member's personal details. A part that can't be read is null (with the reason in `errors`).
+ */
+export async function gymDetail(env, accounts, username, deps = {}) {
+  const account = (await gymAccounts(env, accounts)).find((a) => a.username === normalizeUsername(username));
+  if (!account) return null;
+  const gym = account.username;
+  const storeFor = deps.storeFor || ((user) => gymStoreFor({ user }, env));
+  const staffStore = deps.staffStore || ((user) => staffStoreFor(user, env));
+  const today = deps.today || todayInIndia();
+
+  const errors = [];
+  const part = async (read) => {
+    try {
+      return await read();
+    } catch (err) {
+      if (!errors.includes(err.message)) errors.push(err.message);
+      return null;
+    }
+  };
+
+  const members = await part(async () => {
+    const counts = { total: 0, active: 0, expiring: 0, expired: 0, inactive: 0 };
+    for (const m of await (await storeFor(gym)).list()) {
+      counts.total += 1;
+      counts[m.inactive ? 'inactive' : memberStatus(m, today).key] += 1;
+    }
+    return counts;
+  });
+
+  // One at a time: the first read makes a missing tab.
+  const store = await part(() => staffStore(gym));
+  const sms = store && await part(() => store.countSms(gym, today.slice(0, 7)));
+  const auto = store && await part(async () => {
+    const { autoBefore, autoAfter } = await store.getSmsSettings(gym);
+    return { autoBefore, autoAfter };
+  });
+  const staff = store && await part(async () => (await store.listStaff(gym)).length);
+
+  return {
+    username: gym, email: account.email, createdAt: account.createdAt,
+    storage: hasOwnSheet(account) ? 'own' : 'default',
+    members, sms, auto, staff, errors,
+    removable: !readConfig(env).users?.has(gym), // an AUTH_USERS account only goes when the environment changes
+  };
+}
+
+// ---- removing a gym --------------------------------------------------------
+
+/**
+ * Takes a gym out of the app: its account, staff logins, notices, door machines and reset links. The members'
+ * data in its Google Sheet is NOT touched. Returns { username, warning }, or null when there is no such gym.
+ * Throws SheetsError for an AUTH_USERS account, which can only be removed from the server's environment.
+ */
+export async function removeGym(env, accounts, username, deps = {}) {
+  const account = (await gymAccounts(env, accounts)).find((a) => a.username === normalizeUsername(username));
+  if (!account) return null;
+  const gym = account.username;
+  if (readConfig(env).users?.has(gym)) {
+    throw new SheetsError('conflict',
+      `"${gym}" is set up in AUTH_USERS on the server. Remove it there (your hosting settings), not here.`, 409);
+  }
+
+  // Before the account goes: the gym's own sheet is found through it. Staff and notices are matched by gym
+  // name, so a later gym with the same username must not inherit them.
+  let warning = '';
+  try {
+    const store = await (deps.staffStore || ((user) => staffStoreFor(user, env)))(gym);
+    for (const person of await store.listStaff(gym)) await store.removeStaff(gym, person.username);
+    for (const notice of await store.listNotices(gym)) await store.removeNotice(gym, notice.createdAt);
+  } catch (err) {
+    console.error(err.message);
+    if (err.code !== 'not-configured') {
+      warning = `Its staff logins and notices couldn't be cleared (${err.message}). Don't register "${gym}" again until they are removed from the sheet.`;
+    }
+  }
+  for (const device of await accounts.listDevices()) {
+    if (device.username === gym) await accounts.removeDevice(device.serial, gym);
+  }
+  await accounts.removeReset(gym);
+  await accounts.removeAccount(gym);
+  return { username: gym, warning };
+}
+
 /**
  * Every gym (each gym is one admin account) with the number of students in its sheet.
  *   storage 'own'     -> the gym connected its own Google Sheet (Profile -> Google Sheets)
@@ -221,18 +325,7 @@ export async function gymsOverview(env, accounts, deps = {}) {
   const storeFor = deps.storeFor || ((user) => gymStoreFor({ user }, env));
   const defaultStore = deps.defaultStore || (() => getStore(env));
 
-  const byName = new Map();
-  for (const a of await accounts.list()) byName.set(a.username, a);
-
-  // Accounts kept in AUTH_USERS count too (the environment wins over the sheet, as it does at sign in).
-  const config = readConfig(env);
-  if (config.ok) {
-    for (const name of config.users.keys()) {
-      const row = byName.get(name) || { username: name, email: '', createdAt: '', serviceEmail: '', keyEnc: '', sheetLink: '' };
-      byName.set(name, { ...row, role: roleOf(config, name) });
-    }
-  }
-  const gyms = [...byName.values()].filter((a) => a.role === 'admin');
+  const gyms = await gymAccounts(env, accounts);
 
   let shared; // the default sheet is read at most once
   const sharedCount = () => {

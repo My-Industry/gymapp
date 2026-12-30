@@ -1,6 +1,7 @@
 // The owner's console: its URLs and its calls to /api/superadmin. Nothing here is shared with the gym app.
 //   /superadmin/login      sign in
 //   /superadmin/home       dashboard: gyms and their students
+//   /superadmin/gym?name=...   everything about one gym
 //   /superadmin/register   register a new gym
 //   /superadmin/forgot-password   asks for an email to send a reset link to
 //   /superadmin/set-password?token=...   the link emailed to a new super admin (or after "forgot password"), to choose their password
@@ -10,6 +11,7 @@ export const SUPER_ROOT = '/superadmin';
 export const SUPER_PATHS = {
   login: `${SUPER_ROOT}/login`,
   home: `${SUPER_ROOT}/home`,
+  gym: `${SUPER_ROOT}/gym`,
   register: `${SUPER_ROOT}/register`,
   setPassword: `${SUPER_ROOT}/set-password`,
   forgot: `${SUPER_ROOT}/forgot-password`,
@@ -23,11 +25,12 @@ export function isSuperAdminPath(pathname) {
   return p === SUPER_ROOT || p.startsWith(`${SUPER_ROOT}/`);
 }
 
-/** 'login' | 'register' | 'set-password' | 'forgot' | 'home'. /superadmin and unknown pages open the dashboard (or the login, when signed out). */
+/** 'login' | 'gym' | 'register' | 'set-password' | 'forgot' | 'home'. /superadmin and unknown pages open the dashboard (or the login, when signed out). */
 export function superPage(pathname) {
   const p = clean(pathname);
   if (p === SUPER_PATHS.login) return 'login';
   if (p === SUPER_PATHS.register) return 'register';
+  if (p === SUPER_PATHS.gym) return 'gym';
   if (p === SUPER_PATHS.setPassword) return 'set-password';
   if (p === SUPER_PATHS.forgot) return 'forgot';
   return 'home';
@@ -95,6 +98,28 @@ export async function fetchGyms() {
     const { status, data } = await call('/api/superadmin?view=gyms');
     if (status === 200) return data;
     return { error: data.error || 'Could not load your gyms.', signedOut: status === 401 };
+  } catch {
+    return offline;
+  }
+}
+
+/** One gym's details (see gymDetail in the server), or { error, signedOut? }. */
+export async function fetchGym(name) {
+  try {
+    const { status, data } = await call(`/api/superadmin?view=gym&name=${encodeURIComponent(name)}`);
+    if (status === 200 && data.username) return data;
+    return { error: data.error || 'Could not load this gym.', signedOut: status === 401 };
+  } catch {
+    return offline;
+  }
+}
+
+/** { username, warning } or { error, signedOut? }. */
+export async function removeGym(username, confirm) {
+  try {
+    const { status, data } = await post({ action: 'remove', username, confirm });
+    if (status === 200 && data.username) return data;
+    return { error: data.error || 'Could not remove the gym. Please try again.', signedOut: status === 401 };
   } catch {
     return offline;
   }

@@ -1,8 +1,14 @@
 import { Stack } from 'expo-router';
+import OwnerConsole from '@/components/OwnerConsole';
 import { headerOptions } from '@/navigation';
+import { useAuth } from '@/state/auth';
 import { MembersProvider } from '@/state/members';
 
 export default function AppLayout() {
+  const { isOwner } = useAuth();
+  // A super admin has no gym: they get the website's console instead of the gym screens.
+  if (isOwner) return <OwnerConsole />;
+
   return (
     <MembersProvider>
       <Stack screenOptions={headerOptions}>

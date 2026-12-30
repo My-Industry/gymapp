@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import SuperLogin from './SuperLogin.jsx';
 import SuperHome from './SuperHome.jsx';
+import SuperGym from './SuperGym.jsx';
 import SuperRegister from './SuperRegister.jsx';
 import SuperSetPassword from './SuperSetPassword.jsx';
 import SuperForgot from './SuperForgot.jsx';
+import SuperMobileBar from './SuperMobileBar.jsx';
 import { SUPER_PATHS, fetchOwner, ownerLogout, superPage } from '../lib/superadmin.js';
 
 // The owner's console: login, dashboard, register a gym. Pages live under /superadmin/...
@@ -13,7 +15,8 @@ export default function SuperAdminApp() {
 
   const go = useCallback((to, { replace = false } = {}) => {
     window.history[replace ? 'replaceState' : 'pushState'](null, '', to);
-    setPath(to);
+    setPath(to.split('?')[0]);
+    window.scrollTo(0, 0);
   }, []);
 
   useEffect(() => {
@@ -85,22 +88,23 @@ export default function SuperAdminApp() {
   }
   if (page === 'login' || page === 'forgot') return null; // the effect above is moving them to the dashboard
 
-  const Page = page === 'register' ? SuperRegister : SuperHome;
+  const Page = { register: SuperRegister, gym: SuperGym }[page] || SuperHome;
   return (
     <div className="app sa">
       <header className="topbar">
-        <div className="brand">
+        <SuperMobileBar owner={owner.user} page={page} go={go} onSignOut={logout} />
+        <div className="brand desktop-only">
           <span className="logo" aria-hidden>🛡️</span>
           <div>
             <h1>Super Admin</h1>
             <p>Gym Manager · owner console</p>
           </div>
         </div>
-        <nav className="tabs" aria-label="Super admin">
+        <nav className="tabs desktop-only" aria-label="Super admin">
           <button className={`tab ${page === 'home' ? 'active' : ''}`} onClick={() => go(SUPER_PATHS.home)}>Dashboard</button>
           <button className={`tab ${page === 'register' ? 'active' : ''}`} onClick={() => go(SUPER_PATHS.register)}>Register gym</button>
         </nav>
-        <div className="sa-user">
+        <div className="sa-user desktop-only">
           <span className="muted">{owner.user}</span>
           <button className="secondary" onClick={logout}>Sign out</button>
         </div>
