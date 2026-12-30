@@ -17,7 +17,7 @@ const TABS = [
 const VISIBLE = {
   full: ['index', 'members', 'add', 'records', 'more'],
   trainer: ['members', 'more'],
-  housekeeping: ['notices', 'more'],
+  housekeeping: ['notices', 'members', 'more'],
 };
 
 export default function TabsLayout() {

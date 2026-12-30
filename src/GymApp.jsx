@@ -22,6 +22,7 @@ import StaffManager from './components/StaffManager.jsx';
 import NoticesPage from './components/NoticesPage.jsx';
 import { accessOf, titleOf } from './lib/roles.js';
 import useBackup from './lib/useBackup.js';
+import StaffMemberList from './components/StaffMemberList.jsx';
 import {
   loadMembers, addMembers, updateMember, deleteMember, loadLegacyMembers, clearLegacyMembers,
 } from './lib/storage.js';
@@ -40,8 +41,9 @@ const ALL_TABS = [
 const TABS_FOR = {
   full: ALL_TABS,
   trainer: [{ key: 'members', label: 'Members', menuLabel: 'Members' }],
-  housekeeping: [{ key: 'notices', label: 'Notices', menuLabel: 'Notices' }],
+  housekeeping: [{ key: 'notices', label: 'Notices', menuLabel: 'Notices' }, { key: 'members', label: 'Members', menuLabel: 'Members' }],
 };
+const NO_BACKUP = []; // staff only get a short member list, which must never overwrite a backup
 
 export default function GymApp({ session, onLogout }) {
   const { user, role } = session;
@@ -57,18 +59,17 @@ export default function GymApp({ session, onLogout }) {
   const [historySearch, setHistorySearch] = useState('');
   const topbarRef = useRef(null);
   const [members, setMembers] = useState([]);
-  // House Keeping never loads members, so there is nothing to wait for.
-  const [load, setLoad] = useState({ status: access === 'housekeeping' ? 'ready' : 'loading', error: '' }); // 'loading' | 'ready' | 'error'
+  const [load, setLoad] = useState({ status: 'loading', error: '' }); // 'loading' | 'ready' | 'error'
   const [actionError, setActionError] = useState('');
   const [legacy, setLegacy] = useState([]); // members found only in this browser (old version)
   const [migrating, setMigrating] = useState(false);
   const [tab, setTab] = useState(TABS[0].key);
   const [memberStatusFilter, setMemberStatusFilter] = useState('all'); // set by Home's tiles
-  const backup = useBackup(members);
+  const backup = useBackup(access === 'full' ? members : NO_BACKUP);
   const isAdmin = role === 'admin';
   const ready = load.status === 'ready';
   // The load problem banner belongs to the member pages, not to Profile or Connect.
-  const showLoadProblem = access !== 'housekeeping' && !['settings', 'about', 'guide', 'campaigns', 'attendance', 'notices', 'staff', 'sms'].includes(tab);
+  const showLoadProblem = !['settings', 'about', 'guide', 'campaigns', 'attendance', 'notices', 'staff', 'sms'].includes(tab);
 
   // Changes to the sheet run one at a time so their answers can't arrive out of order.
   const queue = useRef(Promise.resolve());
@@ -82,7 +83,6 @@ export default function GymApp({ session, onLogout }) {
   logoutRef.current = onLogout;
 
   const refresh = useCallback(() => {
-    if (access === 'housekeeping') return;
     setLoad({ status: 'loading', error: '' });
     loadMembers()
       .then(({ members: list, warning }) => {
@@ -90,7 +90,7 @@ export default function GymApp({ session, onLogout }) {
         setLoad({ status: 'ready', error: '' });
         if (warning) setActionError(warning);
         const phones = new Set(list.map((m) => m.phone));
-        setLegacy(loadLegacyMembers().filter((m) => m?.phone && !phones.has(m.phone)));
+        if (access === 'full') setLegacy(loadLegacyMembers().filter((m) => m?.phone && !phones.has(m.phone)));
       })
       .catch((err) => {
         if (err.unauthorized) { logoutRef.current(); return; }
@@ -338,12 +338,12 @@ export default function GymApp({ session, onLogout }) {
             onAddClick={() => setTab('add')}
           />
         )}
-        {ready && tab === 'members' && (
+        {ready && tab === 'members' && access !== 'full' && <StaffMemberList members={members} showPackage={access === 'trainer'} />}
+        {ready && tab === 'members' && access === 'full' && (
           <MemberList
             key={memberStatusFilter}
             initialStatus={memberStatusFilter}
             gymName={gymName}
-            readOnly={access !== 'full'}
             members={members}
             onDelete={removeMember}
             onUpdate={editMember}

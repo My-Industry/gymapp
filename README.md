@@ -91,8 +91,8 @@ the same service account (Editor). Then:
   | Role | Can do |
   |---|---|
   | **Manager** | Everything the owner can: members, records, attendance, notices, Settings, staff |
-  | **Trainer** | See members' details only (read-only) |
-  | **House Keeping** | Only read the **Notices** posted by management |
+  | **Trainer** | See the member list: name, ID, active or not, and package |
+  | **House Keeping** | See the member list (name, ID, active or not) and read the **Notices** |
   Managers post notices (**Notices** tab), saved in a **`Notices`** tab of the same sheet. A Manager can't remove or demote themselves.
   The endpoints live in `/api/connection?staff=1` and `?notices=1` (`api/_lib/staffApi.js`) because Vercel's free plan
   allows only 12 functions.

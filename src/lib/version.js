@@ -10,10 +10,22 @@
 //   MINOR  new features            1.0.1 -> 1.1.0
 //   MAJOR  big or breaking change  1.1.0 -> 2.0.0
 
-export const VERSION = '2.4.0';
+export const VERSION = '2.4.1';
 
 // Newest first. Shown when someone clicks the version number in the profile menu.
 export const RELEASES = [
+  {
+    version: '2.4.1',
+    date: '2026-12-30',
+    title: 'Simpler screens for staff, and a new super admin console',
+    notes: [
+      'Trainers now see the member list only: name, ID, whether the plan is active, and the package. Fees, dates, phone numbers and photos are no longer shown to them.',
+      'House Keeping can now see who is active, along with the notices from management.',
+      'Super admins can sign in on the mobile app, open a gym’s details (including how many text messages it has sent) and remove a gym.',
+      'The mobile app now tells you when a new version is ready.',
+      'Fixed: in the mobile app, members and settings could fail to load.',
+    ],
+  },
   {
     version: '2.4.0',
     date: '2026-12-25',

@@ -10,8 +10,8 @@
 // usernames (see USERNAME_RULE), so the two kinds of login can never be mixed up.
 //
 // Roles:  manager      full access, same as the gym owner (members, records, attendance, notices, Settings, staff)
-//         trainer      only the members' details, read-only
-//         housekeeping only the notices posted by management
+//         trainer      the member list: name, ID, whether active, and package. Nothing else.
+//         housekeeping the member list (name, ID, whether active) and the notices posted by management
 //
 // Files/folders starting with "_" inside /api are NOT exposed as endpoints by Vercel.
 
@@ -20,6 +20,7 @@ import { USERNAME_RULE } from './signup.js';
 import { createAccountStore, getAccountStore } from './accounts.js';
 import { SheetsError, readSheetConfig } from './sheets.js';
 import { ownConnection } from './userStore.js';
+import { DEFAULT_PACKAGE, memberStatus } from '../../src/lib/members.js';
 
 const MAX_STORES = 50;
 const stores = new Map(); // fingerprint -> staff store (keeps its short-lived cache between requests)
@@ -27,9 +28,19 @@ const stores = new Map(); // fingerprint -> staff store (keeps its short-lived c
 export const STAFF_ROLES = { manager: 'Manager', trainer: 'Trainer', housekeeping: 'House Keeping' };
 export const roleLabel = (role) => STAFF_ROLES[role] || '';
 
-/** The owner and a Manager can do everything; a Trainer only reads members; House Keeping only reads notices. */
+/** The owner and a Manager can do everything; other staff only see the short member list (see staffView). */
 export const hasFullAccess = (session) => !session?.staffRole || session.staffRole === 'manager';
-export const canReadMembers = (session) => hasFullAccess(session) || session.staffRole === 'trainer';
+
+/**
+ * What staff who are not managers may know about members. Built here, on the server, so fees, dates, phone numbers
+ * and the rest never reach their phone or browser. A new field is hidden unless it is added here.
+ */
+export const staffView = (members, session, today) => members.map((m) => ({
+  id: m.id,
+  name: m.name,
+  active: !m.inactive && memberStatus(m, today).key !== 'expired',
+  ...(session.staffRole === 'trainer' && { gymPackage: m.gymPackage || DEFAULT_PACKAGE }),
+}));
 
 /** { user, role, gym, staffRole } for a staff row. A Manager gets the 'admin' role, so Settings etc. open for them. */
 const sessionOf = (x, gym) => ({

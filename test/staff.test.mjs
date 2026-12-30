@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
 import { createAccountStore, setAccountStoreForTests } from '../api/_lib/accounts.js';
-import { setStaffStoreForTests, splitStaffLogin, uniqueUsername, hasFullAccess, canReadMembers } from '../api/_lib/staff.js';
+import { setStaffStoreForTests, splitStaffLogin, uniqueUsername, hasFullAccess, staffView } from '../api/_lib/staff.js';
 import { COOKIE_NAME, hashPassword, createToken } from '../api/_lib/auth.js';
 import { setMailTransportForTests } from '../api/_lib/mailer.js';
 import { staffInviteEmail } from '../api/_lib/emailTemplates.js';
@@ -98,8 +98,18 @@ test('helpers: login split, usernames, role rules', () => {
   assert.match(uniqueUsername('Al', new Set()), /^[a-z0-9][a-z0-9._-]{2,31}$/);
   assert.match(uniqueUsername('日本', new Set()), /^[a-z0-9][a-z0-9._-]{2,31}$/);
   assert.ok(hasFullAccess({ user: 'irongym' }) && hasFullAccess({ staffRole: 'manager' }));
-  assert.ok(!hasFullAccess({ staffRole: 'trainer' }) && canReadMembers({ staffRole: 'trainer' }));
-  assert.ok(!canReadMembers({ staffRole: 'housekeeping' }));
+  assert.ok(!hasFullAccess({ staffRole: 'trainer' }) && !hasFullAccess({ staffRole: 'housekeeping' }));
+
+  const full = [
+    { id: 'GYM-001', name: 'Asha', phone: '919876500000', fee: 500, expiryDate: '2027-01-02', gymPackage: 'Basic Gym', email: 'a@x.co' },
+    { id: 'GYM-002', name: 'Bina', expiryDate: '2026-01-01', gymPackage: '' },
+    { id: 'GYM-003', name: 'Chet', expiryDate: '2027-01-02', inactive: true },
+  ];
+  const house = staffView(full, { staffRole: 'housekeeping' }, '2026-12-30');
+  assert.deepEqual(house, [{ id: 'GYM-001', name: 'Asha', active: true }, { id: 'GYM-002', name: 'Bina', active: false }, { id: 'GYM-003', name: 'Chet', active: false }]);
+  const trainer = staffView(full, { staffRole: 'trainer' }, '2026-12-30');
+  assert.deepEqual(Object.keys(trainer[0]), ['id', 'name', 'active', 'gymPackage']);
+  assert.ok(trainer[1].gymPackage);
 });
 
 test('the invite email says who wants to register you, as what, with a create-password button', () => {
@@ -192,7 +202,7 @@ test('bad details are refused: missing name, phone, email, unknown role, duplica
   assert.deepEqual(twin.body.staff.map((s) => s.username), ['ravi.kumar', 'ravi.kumar2']);
 }));
 
-test('Manager = full access; Trainer = members read-only; House Keeping = notices only', () => withGym(async ({ mail }) => {
+test('Manager = full access; Trainer and House Keeping = short member list, read-only', () => withGym(async ({ mail }) => {
   const boss = await onboard(mail, { name: 'Mona Manager', email: 'mona@gmail.com', role: 'manager' });
   const trainer = await onboard(mail, { name: 'Tara Trainer', email: 'tara@gmail.com', role: 'trainer' });
   const house = await onboard(mail, { name: 'Hari House', email: 'hari@gmail.com', role: 'housekeeping' });
@@ -202,7 +212,11 @@ test('Manager = full access; Trainer = members read-only; House Keeping = notice
   // members
   assert.equal((await get(members, boss.cookie)).statusCode, 200);
   assert.equal((await get(members, trainer.cookie)).statusCode, 200);
-  assert.equal((await get(members, house.cookie)).statusCode, 403);
+  assert.equal((await get(members, house.cookie)).statusCode, 200);
+  for (const who of [trainer, house]) {
+    assert.equal((await get(members, who.cookie, '/api/members?photo=GYM-001')).statusCode, 403);
+  }
+  assert.equal((await call(members, 'DELETE', { cookie: house.cookie, body: { id: 'GYM-001' } })).statusCode, 403);
   for (const method of ['POST', 'PUT', 'DELETE']) {
     assert.equal((await call(members, method, { cookie: trainer.cookie, body: { members: [], member: {}, id: 'GYM-001' } })).statusCode, 403, method);
   }
@@ -244,7 +258,8 @@ test('role change, removal signs them out, and nobody removes or demotes themsel
 
   const promoted = await call(connection, 'PUT', { url: STAFF, cookie: boss.cookie, body: { username: 'tara.trainer', role: 'housekeeping' } });
   assert.equal(promoted.statusCode, 200);
-  assert.equal((await call(members, 'GET', { cookie: tara.cookie })).statusCode, 403, 'the new role applies at once');
+  const asHouse = await call(members, 'GET', { cookie: tara.cookie });
+  assert.ok(asHouse.body.members.every((m) => !('gymPackage' in m) && !('phone' in m)), 'the new role applies at once');
 
   assert.equal((await call(connection, 'DELETE', { url: `${STAFF}&username=mona.manager`, cookie: boss.cookie })).statusCode, 400);
   assert.equal((await call(connection, 'PUT', { url: STAFF, cookie: boss.cookie, body: { username: 'mona.manager', role: 'trainer' } })).statusCode, 400);

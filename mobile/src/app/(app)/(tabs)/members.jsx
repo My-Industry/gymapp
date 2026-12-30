@@ -7,13 +7,20 @@ import {
   memberStatus, todayISO, whatsappReminderLink,
 } from '@lib/members.js';
 import LoadGate from '@/components/LoadGate';
+import StaffMembers from '@/components/StaffMembers';
 import { Alert, Badge, Chips, Empty, Field, Hint, LinkButton } from '@/components/ui';
 import { openLink } from '@/lib/links';
 import { useAuth } from '@/state/auth';
 import { NO_FILTERS, useMembers } from '@/state/members';
 import { colors } from '@/theme';
 
-export default function Members() {
+export default function MembersTab() {
+  const { access } = useAuth();
+  // Staff who are not managers get the short list: the server sends them nothing more.
+  return access === 'full' ? <Members /> : <StaffMembers showPackage={access === 'trainer'} />;
+}
+
+function Members() {
   const { gymName } = useAuth();
   const { members, warning, refresh, refreshing, filters, setFilters } = useMembers();
   const [query, setQuery] = useState('');

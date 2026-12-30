@@ -1,10 +1,11 @@
 // Home shows people, never money: the phone may be held up in front of members.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { dashboardStats } from '@lib/dashboard.js';
 import { todayISO } from '@lib/members.js';
 import LoadGate from '@/components/LoadGate';
 import { Alert, Badge, Card, Empty, Hint, LinkButton, Screen, Stat } from '@/components/ui';
+import { useAuth } from '@/state/auth';
 import { NO_FILTERS, useMembers } from '@/state/members';
 import { colors } from '@/theme';
 
@@ -22,7 +23,16 @@ function Bars({ rows }) {
   ));
 }
 
-export default function Home() {
+export default function HomeTab() {
+  const { access } = useAuth();
+  // Home is the app's first screen, but it is only for the owner and managers: it works from fees and dates,
+  // which other staff are never sent.
+  if (access === 'trainer') return <Redirect href="/members" />;
+  if (access === 'housekeeping') return <Redirect href="/(app)/(tabs)/notices" />;
+  return <Home />;
+}
+
+function Home() {
   const { members, warning, refresh, refreshing, setFilters } = useMembers();
   const stats = dashboardStats(members, todayISO());
   const { counts, attention, joined } = stats;

@@ -4,6 +4,7 @@
 // DELETE /api/members          body { id }              -> { members }
 // GET    /api/members?photo=ID -> { photo }             (base64 JPG, or '')
 // PUT    /api/members          body { photo: { id, data } } -> { saved: true }
+// Staff who are not managers can only GET, and get the short list (staffView): no dates, fees, phones or photos.
 // Every call needs a signed-in session. Data lives in the person's own Google Sheet if they connected one in
 // Profile, otherwise in the default sheet (see _lib/userStore.js and _lib/sheets.js).
 
@@ -11,22 +12,23 @@ import { readBody, sendJson } from './_lib/auth.js';
 import { getSession } from './_lib/users.js';
 import { SheetsError, cleanIncoming, cleanUpdate } from './_lib/sheets.js';
 import { storeFor } from './_lib/userStore.js';
-import { canReadMembers, hasFullAccess } from './_lib/staff.js';
+import { hasFullAccess, staffView } from './_lib/staff.js';
+import { todayInIndia } from '../src/lib/monthly.js';
 import { cleanPhoto } from '../src/lib/photo.js';
 
 export default async function handler(req, res) {
   const session = await getSession(req);
   if (!session) return sendJson(res, 401, { error: 'Please sign in again.' });
 
-  // A Trainer may look at members but not change them; House Keeping sees no members at all.
-  if (!(req.method === 'GET' ? canReadMembers(session) : hasFullAccess(session))) {
+  const full = hasFullAccess(session);
+  const photoOf = new URL(req.url || '/', 'http://localhost').searchParams.get('photo');
+  if (!full && (req.method !== 'GET' || photoOf)) {
     return sendJson(res, 403, { error: "Your role doesn't allow this." });
   }
 
   try {
     const store = await storeFor(session);
 
-    const photoOf = new URL(req.url || '/', 'http://localhost').searchParams.get('photo');
     if (req.method === 'GET' && photoOf) return sendJson(res, 200, { photo: await store.getPhoto(photoOf) });
 
     if (req.method === 'PUT' && readBody(req).photo) {
@@ -39,6 +41,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       const members = await store.list();
+      if (!full) return sendJson(res, 200, { members: staffView(members, session, todayInIndia()) });
       // First open of a new month (or after a long break): create the month tab(s). A failure here
       // must not stop the member list from loading.
       let warning;
