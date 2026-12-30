@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AnimatedSplash from '@/components/AnimatedSplash';
+import UpdatePrompt from '@/components/UpdatePrompt';
 import { Loader } from '@/components/ui';
 import { AuthProvider, useAuth } from '@/state/auth';
 import { headerOptions } from '@/navigation';
@@ -36,6 +37,7 @@ function WithSplash() {
     <View style={{ flex: 1 }}>
       <StatusBar style={splashDone ? 'dark' : 'light'} />
       <Routes />
+      {splashDone && <UpdatePrompt />}
       {!splashDone && <AnimatedSplash ready={status !== 'loading'} onDone={finish} />}
     </View>
   );

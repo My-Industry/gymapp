@@ -27,3 +27,12 @@ test('every release has a version, a date and notes, newest first, no duplicates
     assert.ok(compare(RELEASES[i - 1].version, RELEASES[i].version) > 0, 'releases must be listed newest first');
   }
 });
+
+test('the app is offered only a later Android build', async () => {
+  const { isNewerBuild, ANDROID_VERSION_URL } = await import('../src/lib/mobileApp.js');
+  assert.ok(ANDROID_VERSION_URL.endsWith('/android-app/version.json'));
+  assert.equal(isNewerBuild({ versionCode: 5 }, '4'), true);
+  for (const [latest, installed] of [[{ versionCode: 4 }, '4'], [{ versionCode: 3 }, '4'], [{}, '4'], [null, '4'], [{ versionCode: 5 }, null]]) {
+    assert.equal(isNewerBuild(latest, installed), false);
+  }
+});

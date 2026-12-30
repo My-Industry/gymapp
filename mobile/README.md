@@ -27,6 +27,17 @@ npx eas-cli@latest build -p android --profile preview
 Open the link it prints on the phone, download the APK and allow installing from that source.
 The app then works without your computer, on any internet connection.
 
+## Releasing to installed apps
+From the project folder (needs `npx eas-cli login` and `gh auth login`):
+
+| What changed | Command | What users see |
+|---|---|---|
+| Screens, logic, styles, images | `npm run update:android -- "what changed"` | Arrives by itself; applies when the app is next opened |
+| A new native library, permission, icon or Expo version | bump the version, then `npm run release:android` | "Update available" in the app; they tap Update and confirm |
+
+An over-the-air update only reaches apps whose native side matches (`runtimeVersion` in `app.json`). After a
+native change, always release a new APK. Website changes need neither: deploy the website.
+
 ## Layout
 ```
 src/app/          one file per screen (Expo Router)
