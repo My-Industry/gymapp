@@ -114,6 +114,17 @@ export async function fetchGym(name) {
   }
 }
 
+/** { username, autoAllowed } or { error, signedOut? }. */
+export async function setGymAutoSms(username, on) {
+  try {
+    const { status, data } = await post({ action: 'auto-sms', username, on });
+    if (status === 200 && data.username) return data;
+    return { error: data.error || 'Could not save. Please try again.', signedOut: status === 401 };
+  } catch {
+    return offline;
+  }
+}
+
 /** { username, warning } or { error, signedOut? }. */
 export async function removeGym(username, confirm) {
   try {

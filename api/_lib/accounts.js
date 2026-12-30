@@ -8,6 +8,7 @@
 //   Devices tab          Serial | Username | Name | Registered At | Last Seen   (door machines, see adms.js)
 //   Super Admins tab     Username | Email | Password Hash | Created At | Invite Token Hash | Invite Expires At
 //                        (the application owner's console; see superadmin.js and scripts/create-superadmin.mjs)
+//   Auto SMS tab         Gym | Turned On At      (the gyms the super admin allows to send automatic SMS)
 //   Staff tab            Username | Password Hash | Name | Created At | Gym | Phone | Email | Role | Invite Token Hash | Invite Expires At
 //   Notices tab          Gym | Created At | Title | Message | By
 //   SMS Templates tab    Gym | Expired Message | Expiring Message | Updated At | Auto Before | Auto After | After Days |
@@ -41,6 +42,8 @@ export const SMS_HEADERS = [
   'Before Days', 'Every (days)', 'Gym Name', 'App Line',
 ];
 export const SMS_LOG_HEADERS = ['Gym', 'Date', 'Member ID'];
+export const AUTO_SMS_HEADERS = ['Gym', 'Turned On At'];
+const AUTO_SMS_TAB = 'Auto SMS';
 const SMS_TAB = 'SMS Templates';
 const SMS_LOG_TAB = 'SMS Log';
 const NOTICES_TAB = 'Notices';
@@ -598,7 +601,24 @@ export function createAccountStore(config, fetchImpl = fetch, { now = () => Date
     });
   }
 
+  // ---- which gyms may send automatic SMS (the server sheet; only the super admin changes it) ----------
+
+  const autoSmsRows = () => readRows(AUTO_SMS_TAB, AUTO_SMS_HEADERS);
+
+  /** The usernames of the gyms that may send automatic SMS. */
+  async function listAutoSmsGyms() {
+    return [...new Set((await autoSmsRows()).map((r) => clean(r.values[0]).toLowerCase()))];
+  }
+
+  async function setAutoSms(gym, on) {
+    const g = clean(gym).toLowerCase();
+    const found = (await autoSmsRows()).filter((r) => clean(r.values[0]).toLowerCase() === g);
+    if (on && !found.length) await appendRow(AUTO_SMS_TAB, AUTO_SMS_HEADERS, [g, new Date(now()).toISOString()]);
+    if (!on) for (const r of found) await writeRow(AUTO_SMS_TAB, AUTO_SMS_HEADERS, r.row, ['', '']);
+  }
+
   return {
+    listAutoSmsGyms, setAutoSms,
     getSmsSettings, setSmsSettings, smsSentOn, countSms, logSms,
     listStaff, findStaff, addStaff, setStaffInvite, findStaffInvite, setStaffPassword, setStaffRole, removeStaff,
     listNotices, addNotice, removeNotice,

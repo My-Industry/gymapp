@@ -3,6 +3,7 @@
 //   GET  /api/superadmin?view=gyms    -> { gyms, totals }               (every gym + its student count)
 //   GET  /api/superadmin?view=gym&name=x -> one gym: members by status, staff, SMS sent (counts only)
 //   POST /api/superadmin  { action: 'remove', username, confirm } -> { username, warning }   (confirm = the gym's name again)
+//   POST /api/superadmin  { action: 'auto-sms', username, on } -> { username, autoAllowed }   (may this gym send automatic SMS)
 //   POST /api/superadmin  { action: 'login',    username, password }  -> { user }
 //   POST /api/superadmin  { action: 'logout' }                        -> { ok: true }
 //   POST /api/superadmin  { action: 'register', username, email, password } -> { user }   (a new gym)
@@ -16,7 +17,7 @@ import { hashPassword, isSecureRequest, normalizeUsername, parseUsers, readBody,
 import { getAccountStore } from './_lib/accounts.js';
 import { validateEmail, validateNewUser } from './_lib/signup.js';
 import {
-  InviteError, authenticateSuper, createSuperToken, getSuperSession, gymDetail, gymsOverview, removeGym, readSuperConfig, requestSuperReset, superCookie,
+  InviteError, authenticateSuper, createSuperToken, getSuperSession, gymDetail, gymsOverview, removeGym, readSuperConfig, requestSuperReset, setGymAutoSms, superCookie,
 } from './_lib/superadmin.js';
 import { appBaseUrl, hashToken } from './_lib/resetToken.js';
 import { mailConfigured } from './_lib/mailer.js';
@@ -85,6 +86,7 @@ export default async function handler(req, res) {
 
     if (readBody(req).action === 'register') return await registerGym(res, accounts, readBody(req));
     if (readBody(req).action === 'remove') return await remove(res, accounts, readBody(req));
+    if (readBody(req).action === 'auto-sms') return await autoSms(res, accounts, readBody(req));
     return sendJson(res, 400, { error: 'Unknown request.' });
   } catch (err) {
     console.error(err.message);
@@ -92,6 +94,14 @@ export default async function handler(req, res) {
       error: err.code ? err.message : 'Server error',
     });
   }
+}
+
+/** Turns automatic SMS on or off for one gym. */
+async function autoSms(res, accounts, { username, on }) {
+  if (!accounts) return sendJson(res, 503, { error: 'The accounts sheet is not set up on the server yet (GOOGLE_SHEET_ID_server).' });
+  if (typeof on !== 'boolean') return sendJson(res, 400, { error: 'Unknown request.' });
+  const saved = await setGymAutoSms(process.env, accounts, username, on);
+  return saved ? sendJson(res, 200, saved) : sendJson(res, 404, { error: 'That gym no longer exists.' });
 }
 
 /** Takes a gym out of the app. */

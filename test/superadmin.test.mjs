@@ -437,6 +437,16 @@ test('GET ?view=gym gives one gym as counts, with no personal details', async ()
     assert.deepEqual(detail.members, { total: 3, active: 1, expiring: 0, expired: 1, inactive: 1 });
     assert.deepEqual([detail.sms.total, detail.sms.thisMonth, detail.staff, detail.auto.autoBefore], [7, 3, 2, true]);
     assert.ok(!JSON.stringify(detail).includes('Secret'));
+
+    const allow = (on, username = 'Alpha', as = cookie) => call('POST', { cookie: as, body: { action: 'auto-sms', username, on } });
+    assert.equal(detail.autoAllowed, false);
+    assert.equal((await allow(true, 'alpha', '')).statusCode, 401);
+    assert.equal((await allow(true, 'nobody')).statusCode, 404);
+    assert.deepEqual((await allow(true)).body, { username: 'alpha', autoAllowed: true });
+    await allow(true);
+    assert.deepEqual(await store.listAutoSmsGyms(), ['alpha']);
+    await allow(false);
+    assert.deepEqual(await store.listAutoSmsGyms(), []);
   });
 });
 

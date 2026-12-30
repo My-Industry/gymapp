@@ -5,6 +5,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { HEADERS, memberToRow } from '../src/lib/backup/rows.js';
 import { COOKIE_NAME, createToken, hashPassword } from '../api/_lib/auth.js';
 import { smsNumber } from '../api/_lib/sms.js';
+import { createAccountStore, setAccountStoreForTests } from '../api/_lib/accounts.js';
 import remind from '../api/remind.js';
 import connection from '../api/connection.js';
 import { DEFAULT_SMS_SETTINGS, autoKind, fillSms, smsParts, smsSummary } from '../src/lib/smsTemplate.js';
@@ -132,9 +133,14 @@ test('/api/send-sms', async (t) => {
   t.mock.timers.setTime(Date.parse('2026-12-24T04:30:00Z'));
   assert.equal((await run()).statusCode, 401, 'no CRON_SECRET set: nobody can call it');
   process.env.CRON_SECRET = 'cron-secret';
-  process.env.SMS_AUTO_GYM = 'someone-else';
   assert.equal((await run({ secret: 'wrong' })).statusCode, 401);
-  process.env.SMS_AUTO_GYM = 'Owner';
+  const serverConfig = { ...config, sheetId: 's'.repeat(30) };
+  const accounts = createAccountStore(serverConfig, makeFakeGoogle(serverConfig).fetchImpl);
+  setAccountStoreForTests(accounts);
+  t.after(() => setAccountStoreForTests(undefined));
+  assert.match((await settings('GET')).body.autoBlocker, /Ask the app's admin/);
+  await accounts.setAutoSms('Owner', true);
+  assert.equal((await settings('GET')).body.autoBlocker, '');
 
   const who = (n, expiryDate, extra = {}) => memberToRow({ ...member, id: `GYM-00${n}`, phone: `91987651000${n}`, expiryDate, ...extra });
   google.state.tabs.get('Members').splice(1, Infinity,
@@ -157,6 +163,14 @@ test('/api/send-sms', async (t) => {
   assert.equal(JSON.parse(sent[before].body).content, expected('expires in 2 days', '26 Dec 2026', 'keep your access active'));
   assert.deepEqual((await run()).body, { sent: 0, failed: 0, notTried: 0 }, 'a second run the same day sends nothing');
   assert.equal(sent.length, before + 3);
+
+  // A second gym on the same default sheet must not text the same members again.
+  await accounts.setAutoSms('second', true);
+  assert.equal((await run()).body.sent, 0);
+  assert.equal(sent.length, before + 3);
+  await accounts.setAutoSms('owner', false);
+  await accounts.setAutoSms('second', false);
+  assert.match((await run()).body.note, /off/);
 });
 
 test('the SMS says what the WhatsApp reminder says, without stars and emoji', () => {

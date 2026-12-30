@@ -10,20 +10,23 @@
 // Config (environment variables, server only):
 //   HTTPSMS_API_KEY  the key from httpsms.com -> Settings
 //   HTTPSMS_FROM     the phone's own number, as registered in the httpSMS Android app, e.g. +919876543210
-//   SMS_AUTO_GYM     automatic SMS only: the username of the ONE gym it runs for (it is your phone and your bill)
 //   CRON_SECRET      automatic SMS only: a long random string; Vercel sends it with the daily call
+//
+// Automatic SMS runs only for the gyms the super admin turned on (/superadmin -> the gym). Every text goes out
+// from the one phone above, so it is the application owner's limit and bill.
 
 import { timingSafeEqual } from 'node:crypto';
 import { readBody, sendJson } from './auth.js';
 import { SheetsError } from './sheets.js';
-import { gymOf, storeFor } from './userStore.js';
+import { gymOf, ownConnection, storeFor } from './userStore.js';
 import { staffStoreFor } from './staff.js';
+import { getAccountStore } from './accounts.js';
 import { todayInIndia } from '../../src/lib/monthly.js';
 import { gymNameFor, memberStatus, normalizePhone } from '../../src/lib/members.js';
 import { autoKind, cleanSmsSettings, fillSms } from '../../src/lib/smsTemplate.js';
 
 const SEND_URL = 'https://api.httpsms.com/v1/messages/send';
-const MAX_PER_RUN = 100; // automatic SMS in one day; Indian SIMs are usually capped around this
+const MAX_PER_RUN = 100; // automatic SMS in one day for one gym; Indian SIMs are usually capped around this
 const BATCH = 5;
 const REPEAT_WAIT_MS = 60_000; // one SMS per member per minute
 const recent = new Map(); // "gym|phone" -> when it was sent (per server instance)
@@ -46,12 +49,19 @@ const deliver = ({ apiKey, from }, to, content) => fetch(SEND_URL, {
   signal: AbortSignal.timeout(15_000),
 });
 
-/** Why the daily run would not send anything for this gym on this server, or ''. */
-function autoBlocker(gym, env) {
-  const missing = ['HTTPSMS_API_KEY', 'HTTPSMS_FROM', 'CRON_SECRET', 'SMS_AUTO_GYM'].filter((n) => !String(env[n] || '').trim());
-  if (missing.length) return `Automatic sending isn't set up on this server. Missing: ${missing.join(', ')}.`;
-  if (String(env.SMS_AUTO_GYM).trim().toLowerCase() !== gym) return "Automatic sending isn't turned on for your gym on this server.";
-  return '';
+/** What the server itself lacks for automatic sending, or ''. */
+function serverBlocker(env) {
+  const missing = ['HTTPSMS_API_KEY', 'HTTPSMS_FROM', 'CRON_SECRET'].filter((n) => !String(env[n] || '').trim());
+  if (!getAccountStore(env)) missing.push('GOOGLE_SHEET_ID_server');
+  return missing.length ? `Automatic sending isn't set up on this server. Missing: ${missing.join(', ')}.` : '';
+}
+
+/** Why the daily run would not send anything for this gym, or ''. */
+async function autoBlocker(gym, env) {
+  const blocker = serverBlocker(env);
+  if (blocker) return blocker;
+  if ((await getAccountStore(env).listAutoSmsGyms()).includes(gym)) return '';
+  return "Automatic sending isn't turned on for your gym. Ask the app's admin to turn it on.";
 }
 
 /** Reads or saves the gym's SMS settings. The caller has already checked that this is an admin. */
@@ -66,7 +76,7 @@ export async function manageSmsSettings(req, res, session) {
   try {
     const store = await staffStoreFor(gym);
     if (req.method === 'POST') await store.setSmsSettings(gym, wanted.settings);
-    return sendJson(res, 200, { settings: await store.getSmsSettings(gym), autoBlocker: autoBlocker(gym, process.env) });
+    return sendJson(res, 200, { settings: await store.getSmsSettings(gym), autoBlocker: await autoBlocker(gym, process.env) });
   } catch (err) {
     console.error(err.message);
     if (err.code === 'not-configured') return sendJson(res, err.status, { error: err.message });
@@ -141,52 +151,103 @@ function fromScheduler(req, env) {
   return Boolean(secret) && given.length === wanted.length && timingSafeEqual(given, wanted);
 }
 
-/** The daily run: the "before expiry" and "after expiry" messages for the gym named in SMS_AUTO_GYM. */
+/** The members of `gym` who are due today and not yet texted. `handled` is shared by gyms on the same sheet. */
+async function dueFor(gym, settings, today, handled, room) {
+  const due = [];
+  for (const member of await (await storeFor({ user: gym })).list()) {
+    if (member.inactive || handled.has(member.id)) continue;
+    const { daysLeft } = memberStatus(member, today);
+    const kind = autoKind(daysLeft, settings);
+    const to = smsNumber(member.phone);
+    if (kind && to) due.push({ member, kind, to, daysLeft });
+  }
+  const todo = due.slice(0, room);
+  for (const { member } of todo) handled.add(member.id);
+  return { todo, waiting: due.length - todo.length };
+}
+
+/** Sends one gym's messages, a few at a time. Returns { sent, failed }. */
+async function sendBatches(gym, store, settings, today, todo, phone) {
+  let sent = 0;
+  let failed = 0;
+  for (let i = 0; i < todo.length; i += BATCH) {
+    const results = await Promise.all(todo.slice(i, i + BATCH).map(async ({ member, kind, to, daysLeft }) => {
+      try {
+        const reply = await deliver(phone, to, fillSms(kind, settings, { member, gym: gymNameFor(gym), daysLeft }));
+        if (reply.ok) return member.id;
+        console.error(`httpSMS replied ${reply.status} for ${member.id}`);
+      } catch (err) {
+        console.error(`${member.id}: ${err.message}`);
+      }
+      return null;
+    }));
+    const ok = results.filter(Boolean);
+    if (ok.length) await store.logSms(gym, today, ok); // written as we go, so a repeated run skips them
+    sent += ok.length;
+    failed += results.length - ok.length;
+    if (!ok.length) break; // everything refused (wrong key, limit reached): stop trying
+  }
+  return { sent, failed };
+}
+
+/** The daily run: the "before expiry" and "after expiry" messages of every gym the super admin turned on. */
 export async function sendAutoSms(req, res, env = process.env) {
   if (!fromScheduler(req, env)) return sendJson(res, 401, { error: 'Not allowed.' });
-  const gym = String(env.SMS_AUTO_GYM || '').trim().toLowerCase();
-  const blocker = autoBlocker(gym, env);
+  const blocker = serverBlocker(env);
   if (blocker) return sendJson(res, 503, { error: blocker });
   const dry = new URL(req.url || '/', 'http://localhost').searchParams.get('dry') === '1';
 
   try {
-    const store = await staffStoreFor(gym);
-    const settings = await store.getSmsSettings(gym);
-    if (!settings.autoBefore && !settings.autoAfter) return sendJson(res, 200, { sent: 0, note: 'Automatic SMS is off in Settings.' });
-
     const today = todayInIndia();
-    const done = await store.smsSentOn(gym, today);
-    const due = [];
-    for (const member of await (await storeFor({ user: gym })).list()) {
-      if (member.inactive || done.has(member.id)) continue;
-      const kind = autoKind(memberStatus(member, today).daysLeft, settings);
-      const to = smsNumber(member.phone);
-      if (kind && to) due.push({ member, kind, to, daysLeft: memberStatus(member, today).daysLeft });
+    const errors = [];
+    const gyms = [];
+    // Gyms without their own sheet share one member list, so a member texted for one of them is skipped by the others.
+    const sheets = new Map(); // sheet -> ids already texted today
+    for (const gym of await getAccountStore(env).listAutoSmsGyms()) {
+      try {
+        const store = await staffStoreFor(gym);
+        const sheet = (await ownConnection(gym, env))?.fingerprint || 'default';
+        const done = await store.smsSentOn(gym, today);
+        if (!sheets.has(sheet)) sheets.set(sheet, new Set());
+        for (const id of done) sheets.get(sheet).add(id);
+        gyms.push({ gym, store, handled: sheets.get(sheet), sentToday: done.size });
+      } catch (err) {
+        console.error(`${gym}: ${err.message}`);
+        errors.push(gym);
+      }
     }
-    const todo = due.slice(0, Math.max(0, MAX_PER_RUN - done.size));
-    if (dry) return sendJson(res, 200, { dry: true, due: todo.map(({ member, kind }) => ({ id: member.id, name: member.name, kind })) });
 
     const phone = phoneConfig(env);
+    const due = [];
+    let on = 0;
     let sent = 0;
     let failed = 0;
-    for (let i = 0; i < todo.length; i += BATCH) {
-      const results = await Promise.all(todo.slice(i, i + BATCH).map(async ({ member, kind, to, daysLeft }) => {
-        try {
-          const reply = await deliver(phone, to, fillSms(kind, settings, { member, gym: gymNameFor(gym), daysLeft }));
-          if (reply.ok) return member.id;
-          console.error(`httpSMS replied ${reply.status} for ${member.id}`);
-        } catch (err) {
-          console.error(`${member.id}: ${err.message}`);
+    let notTried = 0;
+    // One gym at a time, and one broken sheet must not stop the others.
+    for (const { gym, store, handled, sentToday } of gyms) {
+      try {
+        const settings = await store.getSmsSettings(gym);
+        if (!settings.autoBefore && !settings.autoAfter) continue;
+        on += 1;
+        const { todo, waiting } = await dueFor(gym, settings, today, handled, Math.max(0, MAX_PER_RUN - sentToday));
+        if (dry) {
+          due.push(...todo.map(({ member, kind }) => ({ gym, id: member.id, name: member.name, kind })));
+          continue;
         }
-        return null;
-      }));
-      const ok = results.filter(Boolean);
-      if (ok.length) await store.logSms(gym, today, ok); // written as we go, so a repeated run skips them
-      sent += ok.length;
-      failed += results.length - ok.length;
-      if (!ok.length) break; // everything refused (wrong key, limit reached): stop trying
+        const result = await sendBatches(gym, store, settings, today, todo, phone);
+        sent += result.sent;
+        failed += result.failed;
+        notTried += waiting + todo.length - result.sent - result.failed;
+      } catch (err) {
+        console.error(`${gym}: ${err.message}`);
+        errors.push(gym);
+      }
     }
-    return sendJson(res, 200, { sent, failed, notTried: due.length - sent - failed });
+
+    const failedGyms = errors.length ? { errors } : {};
+    if (!on && !errors.length) return sendJson(res, 200, { sent: 0, note: 'Automatic SMS is off for every gym.' });
+    if (dry) return sendJson(res, 200, { dry: true, due, ...failedGyms });
+    return sendJson(res, 200, { sent, failed, notTried, ...failedGyms });
   } catch (err) {
     console.error(err.message);
     return sendJson(res, 503, { error: 'The automatic SMS run failed.' });

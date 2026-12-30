@@ -267,13 +267,24 @@ export async function gymDetail(env, accounts, username, deps = {}) {
     return { autoBefore, autoAfter };
   });
   const staff = store && await part(async () => (await store.listStaff(gym)).length);
+  const autoAllowed = await part(async () => (await accounts.listAutoSmsGyms()).includes(gym));
 
   return {
     username: gym, email: account.email, createdAt: account.createdAt,
     storage: hasOwnSheet(account) ? 'own' : 'default',
-    members, sms, auto, staff, errors,
+    members, sms, auto, autoAllowed, staff, errors,
     removable: !readConfig(env).users?.has(gym), // an AUTH_USERS account only goes when the environment changes
   };
+}
+
+// ---- automatic SMS ---------------------------------------------------------
+
+/** Allows (or stops) one gym sending automatic SMS. Returns { username, autoAllowed }, or null when there is no such gym. */
+export async function setGymAutoSms(env, accounts, username, on) {
+  const account = (await gymAccounts(env, accounts)).find((a) => a.username === normalizeUsername(username));
+  if (!account) return null;
+  await accounts.setAutoSms(account.username, on);
+  return { username: account.username, autoAllowed: on };
 }
 
 // ---- removing a gym --------------------------------------------------------
@@ -309,6 +320,7 @@ export async function removeGym(env, accounts, username, deps = {}) {
     if (device.username === gym) await accounts.removeDevice(device.serial, gym);
   }
   await accounts.removeReset(gym);
+  await accounts.setAutoSms(gym, false); // a later gym with the same username must not inherit it
   await accounts.removeAccount(gym);
   return { username: gym, warning };
 }

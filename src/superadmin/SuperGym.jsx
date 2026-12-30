@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { SUPER_PATHS, fetchGym, removeGym } from '../lib/superadmin.js';
+import { SUPER_PATHS, fetchGym, removeGym, setGymAutoSms } from '../lib/superadmin.js';
 
 const day = (iso) => {
   const d = new Date(iso);
@@ -34,6 +34,20 @@ export default function SuperGym({ go, onSignedOut }) {
   const [removeError, setRemoveError] = useState('');
   const [removed, setRemoved] = useState(null);
   const confirmed = typed.trim().toLowerCase() === name.toLowerCase();
+
+  const [saving, setSaving] = useState(false);
+  const [autoError, setAutoError] = useState('');
+
+  async function allowAuto(on) {
+    setSaving(true);
+    setAutoError('');
+    const result = await setGymAutoSms(name, on);
+    setSaving(false);
+    if (result.signedOut) return onSignedOut();
+    if (result.error) setAutoError(result.error);
+    else setGym((g) => ({ ...g, autoAllowed: result.autoAllowed }));
+    return undefined;
+  }
 
   async function remove(e) {
     e.preventDefault();
@@ -92,6 +106,17 @@ export default function SuperGym({ go, onSignedOut }) {
               ['Automatic, before expiry', gym.auto ? onOff(gym.auto.autoBefore) : known(null)],
               ['Automatic, after expiry', gym.auto ? onOff(gym.auto.autoAfter) : known(null)],
             ]} />
+            {gym.autoAllowed !== null && (
+              <label className="sa-allow">
+                <input type="checkbox" checked={gym.autoAllowed} disabled={saving} onChange={(e) => allowAuto(e.target.checked)} />
+                Allow this gym to send automatic SMS
+              </label>
+            )}
+            <p className="muted small-text">
+              Messages go from your phone and count against your SMS limit. The gym also has to turn them on in its Settings.
+              {gym.storage === 'default' && ' This gym is on the shared default sheet, so its messages can reach students of other gyms on it.'}
+            </p>
+            {autoError && <div className="alert error" role="alert">{autoError}</div>}
           </section>
 
           <section className="card">
